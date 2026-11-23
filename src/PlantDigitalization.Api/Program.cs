@@ -157,6 +157,8 @@ var brandingFolder = Path.Combine(app.Environment.ContentRootPath, "branding");
 Directory.CreateDirectory(brandingFolder);
 app.UseStaticFiles(new StaticFileOptions { FileProvider = new PhysicalFileProvider(brandingFolder), RequestPath = "/branding" });
 
+// Routing must run after UsePathBase, or routes are matched against the un-stripped path behind a sub-path proxy.
+app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();

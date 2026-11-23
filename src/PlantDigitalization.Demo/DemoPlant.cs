@@ -15,6 +15,11 @@ public sealed class DemoOptions
     public string UserPassword { get; set; } = "";
     public int HistoryDays { get; set; } = 30;
     public bool Simulator { get; set; } = true;
+    /// <summary>
+    /// Machines (by name, e.g. "HOB-01") driven by a real Tracium IoT panel instead of the simulator.
+    /// The panel publishes to tracium/GNA&lt;number&gt;/... on the demo's MQTT broker; every other machine stays simulated.
+    /// </summary>
+    public string[] LiveMachines { get; set; } = [];
     /// <summary>The SAP plant the stand-in S/4HANA serves.</summary>
     public string SapPlant { get; set; } = "1100";
 }

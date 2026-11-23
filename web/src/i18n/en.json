@@ -1,6 +1,5 @@
 {
   "app": {
-    "creditAfter": "Product",
     "productOf": "A {{vendor}} product",
     "signedIn": "Signed in",
     "logout": "Logout",

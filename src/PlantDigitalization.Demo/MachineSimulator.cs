@@ -80,9 +80,12 @@ public sealed class MachineSimulator(
                 try { await Task.Delay(TimeSpan.FromSeconds(10), clock, stoppingToken); } catch (OperationCanceledException) { return; }
             }
         }
-        logger.LogInformation("Demo floor simulator running for {Count} machines", DemoPlant.Machines.Length);
+        var live = new HashSet<string>(demo.Value.LiveMachines ?? [], StringComparer.OrdinalIgnoreCase);
+        var simulated = DemoPlant.Machines.Where(m => ids.ContainsKey(m.Name) && !live.Contains(m.Name)).ToList();
+        logger.LogInformation("Demo floor simulator running for {Count} machines; left to real devices: {Live}",
+            simulated.Count, live.Count == 0 ? "none" : string.Join(", ", live));
 
-        var tasks = DemoPlant.Machines.Where(m => ids.ContainsKey(m.Name))
+        var tasks = simulated
             .Select(m => MachineAsync(m, ids[m.Name], shifts, tz, new Random(Environment.TickCount ^ m.Number * 7919), stoppingToken)).ToList();
         try { await Task.WhenAll(tasks); } catch (OperationCanceledException) { }
         try { await _client.DisconnectAsync(); } catch { /* shutting down */ }

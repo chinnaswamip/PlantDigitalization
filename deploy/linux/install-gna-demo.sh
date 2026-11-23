@@ -173,7 +173,7 @@ if nginx -T 2>/dev/null | grep -q "include snippets/$SVC.conf"; then
   echo "   include already present"
 else
   DOM_RE=$(printf '%s' "$DOMAIN" | sed 's/[.]/[.]/g')
-  FILES=$(grep -rlE "server_name[^;]*$DOM_RE" /etc/nginx/sites-enabled /etc/nginx/conf.d /etc/nginx/nginx.conf 2>/dev/null | xargs -r -n1 readlink -f | sort -u)
+  FILES=$( (grep -RlE "server_name[^;]*$DOM_RE" /etc/nginx/sites-enabled /etc/nginx/conf.d /etc/nginx/nginx.conf 2>/dev/null || true) | xargs -r -n1 readlink -f | sort -u)
   [ -n "$FILES" ] || { echo "ERROR: no nginx file has 'server_name ... $DOMAIN'. Add '$INCLUDE_LINE' to its HTTPS server block by hand, then run: sudo nginx -t && sudo systemctl reload nginx"; exit 1; }
   BACKUP=/root/nginx-backup-$SVC-$STAMP; mkdir -p "$BACKUP"
   DONE=0
