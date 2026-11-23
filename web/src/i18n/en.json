@@ -1,0 +1,385 @@
+{
+  "app": {
+    "creditAfter": "Product",
+    "productOf": "A {{vendor}} product",
+    "signedIn": "Signed in",
+    "logout": "Logout",
+    "plant": "Plant",
+    "about": "About",
+    "loading": "Loading…",
+    "save": "Save",
+    "cancel": "Cancel",
+    "edit": "Edit",
+    "add": "Add",
+    "delete": "Delete",
+    "close": "Close",
+    "yes": "Yes",
+    "no": "No",
+    "none": "None",
+    "all": "All",
+    "error": "Something went wrong.",
+    "noAccess": "You do not have access to any plant yet. Ask your administrator to assign a role."
+  },
+  "nav": {
+    "floor": "Production Floor",
+    "reports": "Performance",
+    "health": "Machine Health",
+    "users": "Users",
+    "machines": "Machines",
+    "layouts": "Layouts",
+    "organisation": "Organisation",
+    "audit": "Audit Log",
+    "admin": "Administration"
+  },
+  "login": {
+    "title": "Sign in",
+    "userName": "User name or email",
+    "password": "Password",
+    "remember": "Keep me signed in on this device",
+    "submit": "Sign in",
+    "failed": "Incorrect user name or password."
+  },
+  "password": {
+    "title": "Choose a new password",
+    "intro": "Your administrator set a temporary password. Choose your own before continuing.",
+    "current": "Current password",
+    "new": "New password",
+    "confirm": "Confirm new password",
+    "rule": "At least 10 characters. A short sentence is easy to remember and hard to guess.",
+    "mismatch": "The two new passwords do not match.",
+    "submit": "Change password"
+  },
+  "status": {
+    "running": "Running",
+    "warning": "Warning",
+    "stopped": "Stopped",
+    "idle": "Idle",
+    "offline": "Offline",
+    "unknown": "Not recorded",
+    "short": {
+      "running": "RUN",
+      "warning": "WARN",
+      "stopped": "STOP",
+      "idle": "IDLE",
+      "offline": "OFFLINE"
+    }
+  },
+  "lampSignal": {
+    "running": "Running",
+    "warning": "Warning",
+    "stopped": "Stopped"
+  },
+  "lampColor": {
+    "red": "Red",
+    "amber": "Amber / orange",
+    "yellow": "Yellow",
+    "green": "Green",
+    "blue": "Blue",
+    "white": "White"
+  },
+  "floor": {
+    "live": "LIVE",
+    "reconnecting": "Reconnecting…",
+    "allMachines": "All machines",
+    "fullscreen": "Full screen",
+    "exitFullscreen": "Exit full screen",
+    "empty": "No machines are assigned to you yet.",
+    "noBoards": "No floor board has your machines on it yet. Ask your administrator to place them on a board.",
+    "notOnBoard": "{{count}} of your machines are not on any board yet."
+  },
+  "reports": {
+    "title": "Machine Performance",
+    "todaySoFar": "today so far, to {{time}}",
+    "machineCount_one": "{{count}} machine",
+    "machineCount_other": "{{count}} machines",
+    "excel": "Excel",
+    "csv": "CSV",
+    "print": "PDF / Print",
+    "earlier": "Earlier period",
+    "later": "Later period",
+    "from": "From",
+    "to": "To",
+    "quickRange": "Quick range",
+    "preset": {
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "last7": "Last 7 days",
+      "last30": "Last 30 days",
+      "thisMonth": "This month",
+      "lastMonth": "Last month"
+    },
+    "filter": {
+      "layouts": "Layouts",
+      "allLayouts": "All layouts",
+      "machines": "Machines",
+      "allMachines": "All machines",
+      "reset": "Reset selection",
+      "selected": "{{count}} selected",
+      "search": "Search",
+      "selectAll": "Select all",
+      "clear": "Clear"
+    },
+    "kpi": {
+      "uptime": "Uptime",
+      "uptimeHint": "Running, out of running + stopped",
+      "running": "Running time",
+      "worked": "{{worked}} of {{total}} machines worked",
+      "lost": "Lost to stops",
+      "lostShare": "{{share}}% of working time",
+      "stops": "Stops",
+      "short_one": "{{count}} short (under 5 min)",
+      "short_other": "{{count}} short (under 5 min)",
+      "starts_one": "{{count}} start",
+      "starts_other": "{{count}} starts",
+      "mttr": "Avg time to restart",
+      "mttrHint": "Mean length of a stop (MTTR)",
+      "mtbf": "Avg run between stops",
+      "mtbfHint": "Mean running time before a stop (MTBF)",
+      "noStop": "No stops"
+    },
+    "compared": "Compared with {{period}}",
+    "sameTime": "to the same time of day",
+    "coverage": "Controllers reported {{pct}}% of the time; time not reported is left out of every figure.",
+    "noMachines": "No machines match this selection.",
+    "findingsTitle": "Key findings",
+    "paretoTitle": "Where the time was lost",
+    "paretoHint": "Machines by stopped time, with the running share of all lost time. The few at the top usually account for most of it.",
+    "profileTitle": "How long the stops last",
+    "profileHint": "Many short stops usually point to material, set-up or operator issues; a few long ones to breakdowns.",
+    "trendTitle": "Uptime day by day",
+    "trendHint": "Click a day to open it. The line is the previous period's uptime.",
+    "whenTitle": "When the stops happen",
+    "whenHint": "Stopped machine-minutes by hour of the day. Darker means more time lost.",
+    "machineDaysTitle": "Machine by day",
+    "machineDaysHint": "Uptime of every machine on every day. A red row is a chronic problem; a red cell, a bad day. Click a cell to open that day.",
+    "timeline": "The day, machine by machine",
+    "timelineHint": "Each strip runs midnight to midnight in plant time. Hover a band for its times.",
+    "byHour": "Floor utilisation by hour",
+    "byHourHint": "Every machine's minutes added together, hour by hour.",
+    "layoutsTitle": "Layouts compared",
+    "layoutsHint": "Each area of the floor, lowest uptime first.",
+    "longestTitle": "Longest stops",
+    "longestHint": "The stops worth a review, longest first.",
+    "machine": "Machine",
+    "machines": "Machines",
+    "layout": "Layout",
+    "stoppedAt": "Stopped",
+    "restartedAt": "Restarted",
+    "lasted": "Lasted",
+    "stillStopped": "Still stopped",
+    "beforeWord": "before",
+    "startedBeforeHint": "Already stopped when the period began; it started earlier and lasted longer than shown.",
+    "scorecardTitle": "Machine scorecard",
+    "scorecardHint": "Click a heading to sort. Changes are against each machine's own previous period.",
+    "currentStatus": "Status",
+    "daysWorked": "Days worked",
+    "running": "Running",
+    "stopped": "Stopped",
+    "idle": "Idle",
+    "offline": "Offline",
+    "uptime": "Uptime",
+    "stops": "Stops",
+    "shortStops": "Short stops",
+    "mtbf": "Run between stops",
+    "mttr": "Time to restart",
+    "longestStop": "Longest stop",
+    "firstRun": "First run",
+    "lastRun": "Last run",
+    "monitored": "Reported",
+    "was": "was {{value}}",
+    "notRecorded": "n/a",
+    "firstRunHint": "First and last run are averages over the days the machine worked, in plant time.",
+    "didNotRun": "Did not run",
+    "noStops": "No stops in this period.",
+    "stopsLower": "stops",
+    "stoppedLower": "stopped",
+    "andMore": "…and {{count}} more with less lost time.",
+    "avgPerDay": "average per day",
+    "heatWeekdayHint": "Over two weeks the days fold into weekdays, showing the average for each.",
+    "previousAvg": "previous {{value}}%",
+    "profile": {
+      "count": "Number of stops",
+      "time": "Time lost"
+    },
+    "band": {
+      "lt5": "Under 5 min",
+      "5to15": "5–15 min",
+      "15to30": "15–30 min",
+      "30to60": "30–60 min",
+      "60to120": "1–2 hours",
+      "gt120": "Over 2 hours"
+    },
+    "find": {
+      "more": "more",
+      "less": "less",
+      "nothingRan": {
+        "title": "No machine ran",
+        "text": "None of the selected machines ran in this period."
+      },
+      "noStops": {
+        "title": "No stops",
+        "text": "The selected machines ran {{hours}} without a single stop."
+      },
+      "concentration": {
+        "title": "{{name}} lost the most time",
+        "text": "{{share}} of all stopped time ({{hours}} of {{total}}, {{stops}} stops). Start here."
+      },
+      "shortStops": {
+        "title": "Mostly short stops",
+        "text": "{{count}} of {{stops}} stops lasted under 5 minutes, {{time}} in all ({{share}} of lost time). Frequent short stops usually come from material supply, set-up or operator issues."
+      },
+      "longStops": {
+        "title": "A few long stops cost the most",
+        "text_one": "One stop of an hour or more took {{time}}, {{share}} of all lost time. Long stops are usually breakdowns worth a maintenance review.",
+        "text_other": "{{count}} stops of an hour or more took {{time}}, {{share}} of all lost time. These are usually breakdowns worth a maintenance review."
+      },
+      "peakHours": {
+        "title": "Stops cluster at {{from}}–{{to}}",
+        "text": "{{share}} of lost time falls in these two hours of the day. Check what happens then: shift change, breaks or material runs."
+      },
+      "better": {
+        "title": "Uptime up {{pts}} pts",
+        "text": "{{now}}% against {{before}}% in the previous period, with {{hours}} {{more}} stopped time."
+      },
+      "worse": {
+        "title": "Uptime down {{pts}} pts",
+        "text": "{{now}}% against {{before}}% in the previous period, with {{hours}} {{more}} stopped time."
+      },
+      "slipped": {
+        "title": "{{name}} slipped the most",
+        "text": "{{now}}% uptime, down from {{before}}% in the previous period."
+      },
+      "frequent": {
+        "title": "{{name}} stops most often",
+        "text": "Once every {{every}} of running on average ({{stops}} stops)."
+      },
+      "longest": {
+        "title": "Longest stop: {{time}}",
+        "text": "{{name}}, from {{start}}."
+      },
+      "longestOngoing": {
+        "title": "{{name}} has been stopped {{time}}",
+        "text": "Stopped since {{start}} and not yet restarted."
+      },
+      "worstDay": {
+        "title": "Worst day: {{day}}",
+        "text": "{{uptime}}% uptime and {{stops}} stops, against {{bestUptime}}% on the best day, {{best}}."
+      },
+      "didNotRun": {
+        "title_one": "1 machine did not run",
+        "title_other": "{{count}} machines did not run",
+        "text": "{{names}} did not run at all in this period."
+      },
+      "coverage": {
+        "title": "Patchy data",
+        "text": "{{names}} reported for only part of the time; check those controllers' power and Wi-Fi. Time not reported is left out of the figures."
+      }
+    }
+  },
+  "health": {
+    "title": "Machine Health",
+    "intro": "Controller connectivity. Beats received against beats expected warn early: a controller at 55 of 60 is dropping messages before it ever goes offline.",
+    "link": "Link",
+    "online": "Online",
+    "lastHeartbeat": "Last heartbeat",
+    "age": "Age",
+    "beatsLastHour": "Beats last hour",
+    "uptime": "Controller uptime",
+    "wifi": "Wi-Fi",
+    "firmware": "Firmware",
+    "ip": "IP",
+    "lamps": "Lamps",
+    "beats": "Beats",
+    "hide": "Hide",
+    "never": "never",
+    "received": "Received",
+    "recent": "Most recent heartbeats, newest first"
+  },
+  "admin": {
+    "users": {
+      "title": "Users",
+      "new": "New user",
+      "userName": "User name",
+      "email": "Email",
+      "displayName": "Name",
+      "active": "Active",
+      "language": "Language",
+      "password": "First password",
+      "roles": "Roles",
+      "machines": "Machines (for operators)",
+      "machinesHint": "Operators only see the machines ticked here. Other roles see the whole plant.",
+      "lastSignIn": "Last sign-in",
+      "resetPassword": "Reset password",
+      "newPassword": "New temporary password",
+      "locked": "Locked",
+      "mustChange": "Must change password"
+    },
+    "machines": {
+      "title": "Machines",
+      "new": "New machine",
+      "number": "No.",
+      "name": "Name",
+      "lamps": "Tower",
+      "topics": "Topics",
+      "sortOrder": "Order",
+      "active": "Active",
+      "tower": "Tower lamps",
+      "towerHint": "Top lamp first. For each lamp choose its colour (what the board shows), what it means, and the exact MQTT topic it is published on, for example Tracium/MC0005/lamp1/status. Case matters. One lamp must mean Running and one Stopped.",
+      "lamp": "Lamp {{n}}",
+      "top": "top",
+      "color": "Colour",
+      "meaning": "Meaning",
+      "topic": "Topic",
+      "addLamp": "Add a lamp",
+      "removeLamp": "Remove lamp",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "heartbeatTopic": "Heartbeat topic (optional)",
+      "line": "Line"
+    },
+    "layouts": {
+      "title": "Floor layouts",
+      "intro": "Arrange machines the way they stand on the floor. Drag a machine onto a cell; drag it off to remove it. Saved boards appear on every screen at once.",
+      "new": "New board",
+      "name": "Board name",
+      "rows": "Rows",
+      "columns": "Columns",
+      "default": "Default board",
+      "palette": "Machines not on any board",
+      "allPlaced": "Every machine is on a board.",
+      "onOtherBoards_one": "1 machine is on another board",
+      "onOtherBoards_other": "{{count}} machines are on other boards",
+      "onOtherBoardsHint": "A machine can stand on one board only. To move one here, take it off its board first.",
+      "label": "Add a label",
+      "labelPrompt": "Label text (for example an aisle name)",
+      "clear": "Clear board",
+      "autoFill": "Place remaining machines",
+      "saved": "Board saved.",
+      "conflict": "Someone else saved this board. Reload to see their changes.",
+      "confirmDelete": "Delete this board? Machines stay; only the arrangement is removed."
+    },
+    "org": {
+      "title": "Organisation",
+      "code": "Code",
+      "name": "Name",
+      "timeZone": "Time zone",
+      "sections": "Sections",
+      "lines": "Lines",
+      "newPlant": "New plant",
+      "newSection": "New section",
+      "newLine": "New line"
+    },
+    "audit": {
+      "title": "Audit log",
+      "when": "When",
+      "who": "Who",
+      "action": "Action",
+      "entity": "Record",
+      "details": "Details",
+      "verify": "Verify chain",
+      "intact": "The audit chain is intact.",
+      "broken": "The audit chain is broken at entry {{id}}.",
+      "more": "Older entries"
+    }
+  }
+}

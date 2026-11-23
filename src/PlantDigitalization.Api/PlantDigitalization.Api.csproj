@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <RootNamespace>PlantDigitalization.Api</RootNamespace>
+    <UserSecretsId>plant-digitalization-dev</UserSecretsId>
+    <!-- Hosted in IIS in-process on Windows Server. -->
+    <AspNetCoreHostingModel>InProcess</AspNetCoreHostingModel>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Serilog.AspNetCore" />
+    <PackageReference Include="Serilog.Sinks.File" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\PlantDigitalization.Platform\PlantDigitalization.Platform.csproj" />
+    <ProjectReference Include="..\PlantDigitalization.Modules.MachineMonitoring\PlantDigitalization.Modules.MachineMonitoring.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Customer and vendor logos. Replaced per installation; never compiled in. -->
+    <None Update="branding\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

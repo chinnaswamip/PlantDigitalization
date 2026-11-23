@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>PlantDigitalization.MongoImport</RootNamespace>
+    <UserSecretsId>plant-digitalization-dev</UserSecretsId>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="MongoDB.Driver" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\PlantDigitalization.Platform\PlantDigitalization.Platform.csproj" />
+    <ProjectReference Include="..\..\src\PlantDigitalization.Modules.MachineMonitoring\PlantDigitalization.Modules.MachineMonitoring.csproj" />
+  </ItemGroup>
+</Project>

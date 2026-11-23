@@ -1,0 +1,49 @@
+import { Navigate, Route, Routes } from 'react-router';
+import { useTranslation } from 'react-i18next';
+import { useSession } from './auth/Session';
+import { AppShell } from './components/AppShell';
+import { Permissions } from './api/types';
+import { ChangePasswordPage, LoginPage } from './pages/LoginPage';
+import { FloorPage } from './pages/FloorPage';
+import { ReportsPage } from './pages/ReportsPage';
+import { HealthPage } from './pages/HealthPage';
+import { UsersPage } from './pages/admin/UsersPage';
+import { MachinesPage } from './pages/admin/MachinesPage';
+import { LayoutsPage } from './pages/admin/LayoutsPage';
+import { OrganisationPage } from './pages/admin/OrganisationPage';
+import { AuditPage } from './pages/admin/AuditPage';
+import type { ReactElement } from 'react';
+
+function Guard({ permission, children }: { permission: string; children: ReactElement }) {
+  const { can } = useSession();
+  return can(permission) ? children : <Navigate to="/" replace />;
+}
+
+export function App() {
+  const { t } = useTranslation();
+  const { me, loading, can } = useSession();
+
+  if (loading) return <div className="boot">{t('app.loading')}</div>;
+  if (!me) return <LoginPage />;
+  if (me.mustChangePassword) return <ChangePasswordPage />;
+
+  // The first page is the first module the user is allowed into.
+  const home = can(Permissions.FloorView) ? <FloorPage /> : can(Permissions.ReportsView) ? <Navigate to="/reports" replace />
+    : can(Permissions.UsersManage) ? <Navigate to="/admin/users" replace /> : <div className="panel empty">{t('app.noAccess')}</div>;
+
+  return (
+    <Routes>
+      <Route element={<AppShell />}>
+        <Route index element={home} />
+        <Route path="reports" element={<Guard permission={Permissions.ReportsView}><ReportsPage /></Guard>} />
+        <Route path="health" element={<Guard permission={Permissions.HealthView}><HealthPage /></Guard>} />
+        <Route path="admin/users" element={<Guard permission={Permissions.UsersManage}><UsersPage /></Guard>} />
+        <Route path="admin/machines" element={<Guard permission={Permissions.MachinesManage}><MachinesPage /></Guard>} />
+        <Route path="admin/layouts" element={<Guard permission={Permissions.LayoutsManage}><LayoutsPage /></Guard>} />
+        <Route path="admin/organisation" element={<Guard permission={Permissions.OrganisationManage}><OrganisationPage /></Guard>} />
+        <Route path="admin/audit" element={<Guard permission={Permissions.AuditView}><AuditPage /></Guard>} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Route>
+    </Routes>
+  );
+}

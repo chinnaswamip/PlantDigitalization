@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+  <PropertyGroup>
+    <RootNamespace>PlantDigitalization.Ingestion</RootNamespace>
+    <!-- Shares the API's development secrets so one 'dotnet user-secrets set' serves both. -->
+    <UserSecretsId>plant-digitalization-dev</UserSecretsId>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" />
+    <PackageReference Include="Serilog.AspNetCore" />
+    <PackageReference Include="Serilog.Sinks.File" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\PlantDigitalization.Platform\PlantDigitalization.Platform.csproj" />
+    <ProjectReference Include="..\PlantDigitalization.Modules.MachineMonitoring\PlantDigitalization.Modules.MachineMonitoring.csproj" />
+  </ItemGroup>
+</Project>

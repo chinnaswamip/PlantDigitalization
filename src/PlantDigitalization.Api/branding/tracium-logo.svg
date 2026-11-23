@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 822 240" width="822" height="240" role="img" aria-labelledby="t">
+  <title id="t">Tracium Technologies Pvt Ltd</title>
+  <!-- Pin with two circuit traces, traced from the original artwork. -->
+  <g fill="#035F89">
+    <path fill-rule="evenodd" d="M71 10a70 70 0 0 1 49.5 119.5L80 170 61 189a9 9 0 0 1-12.7 0l-5.3-5.3a9 9 0 0 1 0-12.7l9-9L21.5 129.5A70 70 0 0 1 71 10Zm0 28a42 42 0 0 0-29.7 71.7L71 139.4l29.7-29.7A42 42 0 0 0 71 38Z"/>
+    <circle cx="71" cy="80" r="24.5"/>
+    <g stroke="#035F89" stroke-width="10" stroke-linecap="round">
+      <line x1="133" y1="133" x2="64" y2="202"/>
+      <line x1="121" y1="175" x2="70" y2="226"/>
+    </g>
+    <circle cx="134" cy="132" r="9"/>
+    <circle cx="122" cy="174" r="8.5"/>
+  </g>
+  <!-- Lettering as text, so it renders crisply at any size; textLength keeps the original widths on any font. -->
+  <text x="169" y="123" fill="#1C2B4D" font-family="'Segoe UI', 'Open Sans', Roboto, 'Helvetica Neue', Arial, sans-serif"
+        font-size="134" font-weight="700" textLength="639" lengthAdjust="spacingAndGlyphs">TRACIUM</text>
+  <text x="175" y="198" fill="#035F89" font-family="'Segoe UI', 'Open Sans', Roboto, 'Helvetica Neue', Arial, sans-serif"
+        font-size="66" font-weight="400" textLength="597" lengthAdjust="spacingAndGlyphs">Technologies Pvt Ltd</text>
+</svg>
