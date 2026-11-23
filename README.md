@@ -12,12 +12,15 @@ Further modules (Check Sheets, Scheduler, …) are added to the same platform.
 | `src/PlantDigitalization.Platform` | Shared core: plants/sections/lines, users, roles and permissions, audit trail, branding, protected secrets |
 | `src/PlantDigitalization.Modules.MachineMonitoring` | Module 1: status engine, MQTT ingestion, reports, layouts, health |
 | `src/PlantDigitalization.Api` | ASP.NET Core host for IIS: REST API, SignalR hub, serves the web app |
+| `src/PlantDigitalization.Modules.Production` | Module 2: part counts, shifts, OEE, downtime reasons, production orders, SAP S/4HANA connector |
+| `src/PlantDigitalization.Demo` | Demo instance only (`Demo:Enabled`): sample plant with history, live machine simulator, stand-in S/4HANA |
 | `src/PlantDigitalization.Ingestion` | Windows service that runs MQTT ingestion on its own |
 | `web/` | React + TypeScript web app (builds into the API's `wwwroot`) |
 | `tools/PlantDigitalization.MongoImport` | One-off import from the original Machine Monitor (MongoDB) |
 | `tools/PlantDigitalization.Secrets` | Encrypts the production secrets file with Windows DPAPI |
 | `tests/PlantDigitalization.Tests` | Unit tests for the status rules, report maths, access and audit chain |
 | `docs/` | Configuration, deployment and security notes |
+| `deploy/linux/` | Package build and install script for the Linux demo server |
 
 ## Technology
 
@@ -84,3 +87,24 @@ machine access. It is safe to re-run.
 
 Customer name, site, colour and logo come from the `Branding` section and the files in
 `src/PlantDigitalization.Api/branding`. A new customer needs no code change. See `docs/configuration.md`.
+
+## Production module
+
+* **Part counts** arrive on `{prefix}/count` next to the lamp and heartbeat topics (`good=1,reject=0`, `PART`, `REJECT` or a number),
+  from a conventional machine's part sensor or from a CNC controller read by the edge gateway (OPC UA, MTConnect, FOCAS).
+* **OEE** = availability × performance × quality per machine and shift. Planned production time is the elapsed shift less the
+  planned break and stops with a planned reason. Run time comes from the same segments as the Performance reports; performance
+  uses the standard cycle time of the SAP routing for the order running at the time. Sums are always recomputed from minutes.
+* **Downtime reasons**: stops of 2 minutes or more ask for a reason (operator tablet, machine panel or Downtime page); shorter
+  ones are minor stops. Every entry is audited.
+* **SAP S/4HANA**: released production orders are read from `API_PRODUCTION_ORDER_2_SRV` and routed to machines by work
+  centre; at each shift end, yield, scrap and machine time per order are posted to `API_PROD_ORDER_CONFIRMATION_2_SRV`
+  (CSRF token, retries, integration log). Configure the `Sap` section; the password is a secret.
+
+## Demo instance (GNA Gears)
+
+`ASPNETCORE_ENVIRONMENT=Demo` loads `appsettings.Demo.json`: GNA Gears branding, 16 machines (CNC and conventional),
+30 days of generated history, a live simulator publishing over MQTT, and a stand-in S/4HANA at `/sap-mock` that the real
+connector talks to. Secrets (connection string, `Demo:UserPassword`, `Sap:Password`) come from environment variables.
+Linux server: `deploy/linux/build-package.ps1` builds `artifacts/gna-demo-<date>.zip`; upload it with
+`deploy/linux/install-gna-demo.sh` and run `sudo bash install-gna-demo.sh` (serves https://demo.traciumtech.com/gna-gears/).

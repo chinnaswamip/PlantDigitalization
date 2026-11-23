@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Demo instance only: a sample plant with history, a live machine simulator and a stand-in SAP S/4HANA.
+       Switched off unless Demo:Enabled is true; never enabled on a customer installation. -->
+  <PropertyGroup>
+    <RootNamespace>PlantDigitalization.Demo</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="MQTTnet" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\PlantDigitalization.Platform\PlantDigitalization.Platform.csproj" />
+    <ProjectReference Include="..\PlantDigitalization.Modules.MachineMonitoring\PlantDigitalization.Modules.MachineMonitoring.csproj" />
+    <ProjectReference Include="..\PlantDigitalization.Modules.Production\PlantDigitalization.Modules.Production.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api/client';
-import type { FloorLayout, FloorMachine, FloorResponse, MachineState, MachineStatus } from '../api/types';
+import type { FloorLayout, FloorMachine, FloorResponse, LiveMachine, LiveResponse, MachineState, MachineStatus } from '../api/types';
+import { Permissions } from '../api/types';
+import { MachinePanel } from '../components/MachinePanel';
 import { useSession } from '../auth/Session';
 import { TowerTile } from '../components/TowerTile';
 import { useMonitoringHub } from '../live/useMonitoringHub';
@@ -12,7 +14,10 @@ interface LogEntry { at: string; name: string; status: MachineStatus }
 
 export function FloorPage() {
   const { t } = useTranslation();
-  const { plant } = useSession();
+  const { plant, can } = useSession();
+  const [prod, setProd] = useState<Map<string, LiveMachine>>(new Map());
+  const [open, setOpen] = useState<string | null>(null);
+  const withProduction = can(Permissions.ProductionView);
   const [machines, setMachines] = useState<FloorMachine[]>([]);
   const [layouts, setLayouts] = useState<FloorLayout[]>([]);
   const [board, setBoard] = useState<string>('');
@@ -35,6 +40,16 @@ export function FloorPage() {
   }, [plantId]);
 
   useEffect(() => { void load(); }, [load]);
+
+  // Part counts and OEE for the tiles, refreshed while the board is on screen.
+  useEffect(() => {
+    if (!plantId || !withProduction) return;
+    const get = () => void api.get<LiveResponse>(`api/production/plants/${plantId}/live`)
+      .then((r) => setProd(new Map(r.machines.map((m) => [m.machine.machineId, m])))).catch(() => undefined);
+    get();
+    const id = setInterval(get, 15000);
+    return () => clearInterval(id);
+  }, [plantId, withProduction]);
   useEffect(() => { const id = setInterval(() => setNowMs(Date.now()), 1000); return () => clearInterval(id); }, []);
 
   const machinesRef = useRef(machines);
@@ -128,7 +143,7 @@ export function FloorPage() {
           {layout.cells.map((c) => {
             const m = c.machineId ? byId.get(c.machineId) : undefined;
             const pos = { gridRow: c.row + 1, gridColumn: c.column + 1 };
-            if (m) return <div key={`${c.row}-${c.column}`} style={pos} className={`cell${dim(m)}`}><TowerTile machine={m} nowMs={nowMs} /></div>;
+            if (m) return <div key={`${c.row}-${c.column}`} style={pos} className={`cell${dim(m)}`}><TowerTile machine={m} nowMs={nowMs} prod={prod.get(m.id)} onOpen={withProduction ? () => setOpen(m.id) : undefined} /></div>;
             if (c.label) return <div key={`${c.row}-${c.column}`} style={pos} className="cell label-cell">{c.label}</div>;
             return null;
           })}
@@ -144,6 +159,7 @@ export function FloorPage() {
           ))}
           {notOnBoard > 0 ? <span className="muted">{t('floor.notOnBoard', { count: notOnBoard })}</span> : null}
         </div>
+        {open ? <MachinePanel machineId={open} onClose={() => setOpen(null)} /> : null}
         <div className="legend">
           {(['running', 'warning', 'stopped', 'offline'] as MachineStatus[]).filter(offered).map((s) => <span key={s} className={`lg lg-${s}`}>{t(`status.${s}`)}</span>)}
         </div>

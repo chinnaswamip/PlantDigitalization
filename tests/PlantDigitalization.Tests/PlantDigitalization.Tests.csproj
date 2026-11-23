@@ -13,6 +13,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\PlantDigitalization.Platform\PlantDigitalization.Platform.csproj" />
     <ProjectReference Include="..\..\src\PlantDigitalization.Modules.MachineMonitoring\PlantDigitalization.Modules.MachineMonitoring.csproj" />
+    <ProjectReference Include="..\..\src\PlantDigitalization.Modules.Production\PlantDigitalization.Modules.Production.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

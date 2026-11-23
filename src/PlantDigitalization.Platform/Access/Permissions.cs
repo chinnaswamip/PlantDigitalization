@@ -19,9 +19,16 @@ public static class Permissions
     public const string LayoutsManage = "monitoring.layouts.manage";
     public const string MachinesManage = "monitoring.machines.manage";
 
+    // Production
+    public const string ProductionView = "production.view";
+    public const string DowntimeEdit = "production.downtime.edit";
+    public const string OrdersManage = "production.orders.manage";
+    public const string IntegrationManage = "production.integration.manage";
+
     public static readonly IReadOnlyList<string> All = new[]
     {
         UsersManage, OrganisationManage, AuditView,
-        FloorView, ReportsView, ReportsExport, HealthView, LayoutsManage, MachinesManage
+        FloorView, ReportsView, ReportsExport, HealthView, LayoutsManage, MachinesManage,
+        ProductionView, DowntimeEdit, OrdersManage, IntegrationManage
     };
 }

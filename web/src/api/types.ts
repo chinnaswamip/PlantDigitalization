@@ -266,4 +266,74 @@ export const Permissions = {
   HealthView: 'monitoring.health.view',
   LayoutsManage: 'monitoring.layouts.manage',
   MachinesManage: 'monitoring.machines.manage',
+  ProductionView: 'production.view',
+  DowntimeEdit: 'production.downtime.edit',
+  OrdersManage: 'production.orders.manage',
+  IntegrationManage: 'production.integration.manage',
 } as const;
+
+// ---------------- Production module
+
+/** Minutes and parts; ratios are 0–1 and null when there is nothing to measure. */
+export interface OeeFigures {
+  elapsedMinutes: number;
+  breakMinutes: number;
+  plannedStopMinutes: number;
+  plannedMinutes: number;
+  runMinutes: number;
+  stoppedMinutes: number;
+  idleMinutes: number;
+  offlineMinutes: number;
+  good: number;
+  reject: number;
+  idealMinutes: number;
+  idealGoodMinutes: number;
+  targetParts: number;
+  total: number;
+  availability: number | null;
+  performance: number | null;
+  quality: number | null;
+  oee: number | null;
+  downtimeMinutes: number;
+}
+
+export type MachineKind = 'cnc' | 'conventional';
+export interface MachineInfo { machineId: string; machineNumber: number; displayName: string; kind: MachineKind; process: string; model: string | null; signalSource: string | null; workCenter: string | null }
+export interface ShiftInfo { date: string; code: string; name: string; startUtc: string; endUtc: string; breakStartUtc: string; breakEndUtc: string }
+export interface OrderBrief { orderNumber: string; material: string; materialDescription: string; plannedQuantity: number; produced: number; standardCycleSeconds: number; actualStartUtc: string | null }
+export interface LiveMachine { machine: MachineInfo; status: MachineStatus; statusSinceUtc: string | null; order: OrderBrief | null; figures: OeeFigures; untaggedStops: number }
+export interface HourPoint { startUtc: string; endUtc: string; actual: number; target: number; runMinutes: number; plannedMinutes: number }
+export interface ReasonTotal { code: string; name: string; category: string; color: string; isPlanned: boolean; minutes: number; count: number }
+export interface LiveResponse { shift: ShiftInfo | null; nowUtc: string; totals: OeeFigures; hours: HourPoint[]; machines: LiveMachine[]; reasons: ReasonTotal[]; untaggedStops: number }
+export interface FiguresRow { key: string; label: string; figures: OeeFigures }
+export interface OeeResponse { from: string; to: string; shift: string | null; summary: OeeFigures; previous: OeeFigures; machines: { machine: MachineInfo; figures: OeeFigures }[]; days: FiguresRow[]; shifts: FiguresRow[]; kinds: FiguresRow[]; reasons: ReasonTotal[] }
+export interface StopRow {
+  machineId: string; displayName: string; kind: MachineKind; startUtc: string; endUtc: string; minutes: number; ongoing: boolean; shiftCode: string | null;
+  reasonCode: string | null; reasonName: string | null; category: string | null; isPlanned: boolean; comment: string | null; enteredBy: string | null; orderNumber: string | null;
+}
+export interface DowntimeResponse {
+  from: string; to: string; shift: string | null; stops: StopRow[]; reasons: ReasonTotal[]; categories: ReasonTotal[];
+  machines: { machineId: string; displayName: string; minutes: number; count: number; untagged: number }[];
+  stoppedMinutes: number; idleMinutes: number; offlineMinutes: number; untagged: number;
+}
+export interface MachineDetail { machine: MachineInfo; status: MachineStatus; statusSinceUtc: string | null; shift: ShiftInfo | null; figures: OeeFigures; order: OrderBrief | null; hours: HourPoint[]; stops: StopRow[]; nextOrders: OrderBrief[] }
+export interface Reason { code: string; name: string; category: string; isPlanned: boolean; color: string }
+export interface ProductionReference { shifts: { code: string; name: string; startMinute: number; durationMinutes: number; breakOffsetMinutes: number; breakMinutes: number }[]; reasons: Reason[]; reasonThresholdMinutes: number }
+export type OrderStatus = 'released' | 'running' | 'completed';
+export interface OrderRow {
+  orderNumber: string; operation: string; material: string; materialDescription: string; workCenter: string; machineId: string | null; machineName: string | null;
+  plannedQuantity: number; unit: string; standardCycleSeconds: number; plannedStartUtc: string; plannedEndUtc: string; status: OrderStatus;
+  actualStartUtc: string | null; actualEndUtc: string | null; produced: number; good: number; reject: number; confirmedYield: number; confirmedScrap: number; syncedUtc: string;
+  expectedMinutes: number | null; actualRunMinutes: number | null;
+}
+export interface IntegrationRun { id: number; kind: string; trigger: string; startedUtc: string; finishedUtc: string | null; status: string; items: number; message: string | null }
+export interface ConfirmationRow {
+  id: number; orderNumber: string; operation: string; workCenter: string; machineName: string | null; fromUtc: string; toUtc: string; yield: number; scrap: number;
+  runMinutes: number; downtimeMinutes: number; finalConfirmation: boolean; status: 'queued' | 'posted' | 'failed'; sapReference: string | null; message: string | null; attempts: number; postedUtc: string | null;
+}
+export interface IntegrationStatus {
+  connection: { enabled: boolean; systemName: string; plant: string; client: string; host: string; user: string; orderSyncMinutes: number; confirmationMinutes: number; apis: { name: string; path: string; direction: string }[] };
+  stats: { orders: number; released: number; running: number; posted: number; pending: number; workCenters: number };
+  runs: IntegrationRun[];
+  confirmations: ConfirmationRow[];
+}

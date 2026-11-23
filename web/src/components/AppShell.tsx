@@ -16,6 +16,7 @@ export function AppShell() {
     { to: '/admin/layouts', label: t('nav.layouts'), allowed: can(Permissions.LayoutsManage) },
     { to: '/admin/organisation', label: t('nav.organisation'), allowed: can(Permissions.OrganisationManage) },
     { to: '/admin/audit', label: t('nav.audit'), allowed: can(Permissions.AuditView) },
+    { to: '/admin/sap', label: t('nav.sap', 'SAP Integration'), allowed: can(Permissions.IntegrationManage) },
   ].filter((l) => l.allowed);
 
   return (
@@ -48,7 +49,11 @@ export function AppShell() {
       </header>
 
       <nav className="app-nav no-print">
-        {can(Permissions.FloorView) ? <NavLink to="/" end>{t('nav.floor')}</NavLink> : null}
+        {can(Permissions.ProductionView) ? <NavLink to="/" end>{t('nav.dashboard', 'Dashboard')}</NavLink> : null}
+        {can(Permissions.FloorView) ? <NavLink to={can(Permissions.ProductionView) ? '/floor' : '/'} end>{t('nav.floor')}</NavLink> : null}
+        {can(Permissions.ProductionView) ? <NavLink to="/oee">{t('nav.oee', 'OEE')}</NavLink> : null}
+        {can(Permissions.ProductionView) ? <NavLink to="/downtime">{t('nav.downtime', 'Downtime')}</NavLink> : null}
+        {can(Permissions.ProductionView) ? <NavLink to="/orders">{t('nav.orders', 'SAP Orders')}</NavLink> : null}
         {can(Permissions.ReportsView) ? <NavLink to="/reports">{t('nav.reports')}</NavLink> : null}
         {can(Permissions.HealthView) ? <NavLink to="/health">{t('nav.health')}</NavLink> : null}
         {adminLinks.length > 0 ? (

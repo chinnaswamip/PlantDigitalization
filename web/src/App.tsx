@@ -12,6 +12,11 @@ import { MachinesPage } from './pages/admin/MachinesPage';
 import { LayoutsPage } from './pages/admin/LayoutsPage';
 import { OrganisationPage } from './pages/admin/OrganisationPage';
 import { AuditPage } from './pages/admin/AuditPage';
+import { DashboardPage } from './pages/production/DashboardPage';
+import { OeePage } from './pages/production/OeePage';
+import { DowntimePage } from './pages/production/DowntimePage';
+import { OrdersPage } from './pages/production/OrdersPage';
+import { IntegrationPage } from './pages/production/IntegrationPage';
 import type { ReactElement } from 'react';
 
 function Guard({ permission, children }: { permission: string; children: ReactElement }) {
@@ -28,13 +33,18 @@ export function App() {
   if (me.mustChangePassword) return <ChangePasswordPage />;
 
   // The first page is the first module the user is allowed into.
-  const home = can(Permissions.FloorView) ? <FloorPage /> : can(Permissions.ReportsView) ? <Navigate to="/reports" replace />
+  const home = can(Permissions.ProductionView) ? <DashboardPage /> : can(Permissions.FloorView) ? <FloorPage /> : can(Permissions.ReportsView) ? <Navigate to="/reports" replace />
     : can(Permissions.UsersManage) ? <Navigate to="/admin/users" replace /> : <div className="panel empty">{t('app.noAccess')}</div>;
 
   return (
     <Routes>
       <Route element={<AppShell />}>
         <Route index element={home} />
+        <Route path="floor" element={<Guard permission={Permissions.FloorView}><FloorPage /></Guard>} />
+        <Route path="oee" element={<Guard permission={Permissions.ProductionView}><OeePage /></Guard>} />
+        <Route path="downtime" element={<Guard permission={Permissions.ProductionView}><DowntimePage /></Guard>} />
+        <Route path="orders" element={<Guard permission={Permissions.ProductionView}><OrdersPage /></Guard>} />
+        <Route path="admin/sap" element={<Guard permission={Permissions.IntegrationManage}><IntegrationPage /></Guard>} />
         <Route path="reports" element={<Guard permission={Permissions.ReportsView}><ReportsPage /></Guard>} />
         <Route path="health" element={<Guard permission={Permissions.HealthView}><HealthPage /></Guard>} />
         <Route path="admin/users" element={<Guard permission={Permissions.UsersManage}><UsersPage /></Guard>} />

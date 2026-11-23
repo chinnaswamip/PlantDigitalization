@@ -1,8 +1,10 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/PlantDigitalization.Api/PlantDigitalization.Api.csproj" />
+    <Project Path="src/PlantDigitalization.Demo/PlantDigitalization.Demo.csproj" />
     <Project Path="src/PlantDigitalization.Ingestion/PlantDigitalization.Ingestion.csproj" />
     <Project Path="src/PlantDigitalization.Modules.MachineMonitoring/PlantDigitalization.Modules.MachineMonitoring.csproj" />
+    <Project Path="src/PlantDigitalization.Modules.Production/PlantDigitalization.Modules.Production.csproj" />
     <Project Path="src/PlantDigitalization.Platform/PlantDigitalization.Platform.csproj" />
   </Folder>
   <Folder Name="/tests/">

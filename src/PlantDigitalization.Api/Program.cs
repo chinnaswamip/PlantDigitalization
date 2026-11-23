@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.FileProviders;
 using PlantDigitalization.Api.Endpoints;
@@ -10,6 +11,8 @@ using PlantDigitalization.Api.Startup;
 using PlantDigitalization.Modules.MachineMonitoring;
 using PlantDigitalization.Modules.MachineMonitoring.Engine;
 using PlantDigitalization.Modules.MachineMonitoring.Live;
+using PlantDigitalization.Modules.Production;
+using PlantDigitalization.Demo;
 using PlantDigitalization.Platform;
 using PlantDigitalization.Platform.Branding;
 using PlantDigitalization.Platform.Configuration;
@@ -111,11 +114,33 @@ services.AddSingleton<INotificationResync>(sp => sp.GetRequiredService<LiveState
 services.AddSingleton<INotificationHandler, MachineStateBroadcaster>();
 services.AddSingleton<INotificationHandler, ConfigBroadcaster>();
 services.AddMachineMonitoringCore(builder.Configuration);
-if (builder.Configuration.GetValue("Ingestion:RunInApi", false)) services.AddMachineIngestion();
+var runIngestion = builder.Configuration.GetValue("Ingestion:RunInApi", false);
+if (runIngestion) services.AddMachineIngestion();
+
+// ---- Production module (counts, shifts, OEE, downtime reasons, SAP orders and confirmations)
+services.AddProductionModule(builder.Configuration, runIngestion);
+
+// ---- Demo instance only: sample plant, history, live machine simulator and a stand-in SAP system
+services.AddDemo(builder.Configuration);
+
+// Behind a reverse proxy (nginx on Linux), trust its scheme and client address.
+services.Configure<ForwardedHeadersOptions>(o =>
+{
+    o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    o.KnownIPNetworks.Clear();
+    o.KnownProxies.Clear();
+    o.KnownProxies.Add(System.Net.IPAddress.Loopback);
+    o.KnownProxies.Add(System.Net.IPAddress.IPv6Loopback);
+});
 
 var app = builder.Build();
 
 await DatabaseInitializer.InitialiseAsync(app);
+await app.InitialiseDemoAsync();
+
+// Mounted under a path (for example /gna-gears) when nginx serves several applications on one domain.
+if (builder.Configuration["PathBase"] is { Length: > 1 } pathBase) app.UsePathBase(pathBase);
+app.UseForwardedHeaders();
 
 if (!app.Environment.IsDevelopment()) app.UseHsts();
 app.UseExceptionHandler();
@@ -140,6 +165,8 @@ app.UseApiAntiforgery();
 app.MapAuthEndpoints();
 app.MapMonitoringEndpoints();
 app.MapAdminEndpoints();
+app.MapProductionEndpoints();
+app.MapDemoEndpoints();
 app.MapHub<MonitoringHub>("/hubs/monitoring");
 
 // Unknown /api routes are 404s, not the SPA.

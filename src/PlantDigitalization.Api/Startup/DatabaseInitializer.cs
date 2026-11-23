@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using PlantDigitalization.Modules.MachineMonitoring.Data;
+using PlantDigitalization.Modules.Production.Data;
 using PlantDigitalization.Platform.Access;
 using PlantDigitalization.Platform.Data;
 using PlantDigitalization.Platform.Identity;
@@ -25,6 +26,7 @@ public static class DatabaseInitializer
         {
             await sp.GetRequiredService<PlatformDbContext>().Database.MigrateAsync();
             await sp.GetRequiredService<MonitoringDbContext>().Database.MigrateAsync();
+            await sp.GetRequiredService<ProductionDbContext>().Database.MigrateAsync();
             log.LogInformation("Database migrations applied");
         }
 
