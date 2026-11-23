@@ -119,7 +119,9 @@ export function HourlyChart({ hours, tz, nowUtc }: { hours: HourPoint[]; tz: str
         {hours.map((h) => {
           const future = Date.parse(h.startUtc) > now;
           const current = !future && Date.parse(h.endUtc) > now;
-          const ratio = h.target > 0 ? h.actual / h.target : 0;
+          // The hour still running is judged against the part of its target already due.
+          const due = current ? h.target * Math.min(1, Math.max(0.05, (now - Date.parse(h.startUtc)) / (Date.parse(h.endUtc) - Date.parse(h.startUtc)))) : h.target;
+          const ratio = due > 0 ? h.actual / due : 0;
           return (
             <div key={h.startUtc} className={`hcol2${future ? ' future' : ''}${current ? ' current' : ''}`}
               title={`${plantTime(h.startUtc, tz)}–${plantTime(h.endUtc, tz)} · ${t('prod.actual', 'Actual')} ${num(h.actual)} · ${t('prod.target', 'Target')} ${num(h.target)}`}>

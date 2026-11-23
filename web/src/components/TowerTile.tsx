@@ -26,7 +26,6 @@ export function TowerTile({ machine, nowMs, compact, prod, onOpen }: { machine: 
   return (
     <div className={`tile tile-${s.status}${compact ? ' compact' : ''}${onOpen ? ' openable' : ''}`} title={`${machine.displayName} · ${t(`status.${s.status}`)}`}
       onClick={onOpen} role={onOpen ? 'button' : undefined} tabIndex={onOpen ? 0 : undefined} onKeyDown={onOpen ? (e) => { if (e.key === 'Enter') onOpen(); } : undefined}>
-      {prod ? <span className={`tile-kind kind-${prod.machine.kind}`}>{prod.machine.kind === 'cnc' ? 'CNC' : 'CONV'}</span> : null}
       <div className="tower" aria-hidden="true">
         {lamps.map((l) => {
           const { on, blinking } = signalState(s, l.signal);
@@ -36,6 +35,7 @@ export function TowerTile({ machine, nowMs, compact, prod, onOpen }: { machine: 
         <u />
       </div>
       <b className="tile-name">{machine.displayName}</b>
+      {prod ? <span className={`tile-kind kind-${prod.machine.kind}`}>{prod.machine.kind === 'cnc' ? 'CNC' : 'CONV'}</span> : null}
       <span className="tile-pill">{t(`status.short.${s.status}`)}</span>
       <small className="tile-time">{elapsed(s.statusSinceUtc, nowMs)}</small>
       {prod ? (
