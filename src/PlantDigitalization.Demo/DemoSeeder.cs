@@ -69,13 +69,15 @@ public static class DemoSeeder
         }
         var boards = new[] { ("Gear Cutting", 0, true), ("Machining", 1, false) }.Select(b => new FloorLayout
         {
-            PlantId = plant.Id, Name = b.Item1 + " Hall", Rows = 3, Columns = 6, SortOrder = b.Item2, IsDefault = b.Item3, UpdatedUtc = now,
+            PlantId = plant.Id, Name = b.Item1 + " Hall", Rows = 1, SortOrder = b.Item2, IsDefault = b.Item3, UpdatedUtc = now,
         }).ToList();
-        foreach (var (d, m) in machines)
-            boards.First(b => b.Name.StartsWith(d.Board)).Cells.Add(new FloorLayoutCell { Row = d.Row, Column = d.Column, MachineId = m.Id });
-        boards[0].Cells.Add(new FloorLayoutCell { Row = 2, Column = 0, Label = "Heat treatment →" });
-        boards[1].Cells.Add(new FloorLayoutCell { Row = 2, Column = 0, Label = "Blanks from stores" });
-        boards[1].Cells.Add(new FloorLayoutCell { Row = 2, Column = 3, Label = "To gear cutting →" });
+        // Each hall's machines side by side in one row, in machine-number order.
+        foreach (var board in boards)
+        {
+            var mine = machines.Where(x => board.Name.StartsWith(x.Def.Board)).OrderBy(x => x.Def.Number).ToList();
+            board.Columns = mine.Count;
+            for (var i = 0; i < mine.Count; i++) board.Cells.Add(new FloorLayoutCell { Row = 0, Column = i, MachineId = mine[i].Entity.Id });
+        }
         monitoring.Layouts.AddRange(boards);
         await monitoring.SaveChangesAsync(ct);
 

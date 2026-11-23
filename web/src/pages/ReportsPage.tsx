@@ -355,12 +355,12 @@ export function ReportsPage() {
               <div className="scroll-x">
                 <table className="table">
                   <thead><tr>
-                    <th className="num">#</th><th>{t('reports.machine')}</th><th>{t('reports.stoppedAt')}</th><th>{t('reports.restartedAt')}</th><th className="num">{t('reports.lasted')}</th>
+                    <th className="num rank">#</th><th>{t('reports.machine')}</th><th>{t('reports.stoppedAt')}</th><th>{t('reports.restartedAt')}</th><th className="num">{t('reports.lasted')}</th>
                   </tr></thead>
                   <tbody>
                     {r.longestStops.map((x, i) => (
                       <tr key={`${x.machineId}-${x.startUtc}`}>
-                        <td className="num">{i + 1}</td><td><b>{x.displayName}</b></td>
+                        <td className="num rank">{i + 1}</td><td><b>{x.displayName}</b></td>
                         <td>{x.startedBefore ? <span className="muted" title={t('reports.startedBeforeHint')}>{t('reports.beforeWord')} </span> : null}{r.dayCount > 1 ? `${dayLabel(plantDate(x.startUtc, tz))} ` : ''}{plantTime(x.startUtc, tz)}</td>
                         <td>{x.ongoing ? <span className="pill pill-stopped">{t('reports.stillStopped')}</span> : `${r.dayCount > 1 || plantDate(x.endUtc, tz) !== plantDate(x.startUtc, tz) ? `${dayLabel(plantDate(x.endUtc, tz))} ` : ''}${plantTime(x.endUtc, tz)}`}</td>
                         <td className="num"><b>{x.startedBefore ? '> ' : ''}{duration((Date.parse(x.endUtc) - Date.parse(x.startUtc)) / 60000)}</b></td>
