@@ -4,6 +4,7 @@ export interface Branding {
   productName: string;
   customer: { name: string; shortName: string; site: string; department: string; primaryColor: string; logoUrl: string | null };
   vendor: { name: string; legalSuffix: string; fullName: string; website: string; supportEmail: string; logoUrl: string | null };
+  hiddenPages?: string[];
   version: string;
 }
 

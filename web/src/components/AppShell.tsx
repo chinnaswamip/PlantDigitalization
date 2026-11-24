@@ -1,4 +1,5 @@
-import { NavLink, Outlet } from 'react-router';
+import { useEffect, useRef, useState } from 'react';
+import { NavLink, Outlet, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useSession } from '../auth/Session';
 import { Permissions } from '../api/types';
@@ -10,13 +11,15 @@ export function AppShell() {
   const { branding, me, plant, setPlantId, can, logout } = useSession();
   if (!me) return null;
 
+  const hidden = new Set(branding?.hiddenPages ?? []);
+  const show = (key: string, permission: string) => can(permission) && !hidden.has(key);
   const adminLinks = [
-    { to: '/admin/users', label: t('nav.users'), allowed: can(Permissions.UsersManage) },
-    { to: '/admin/machines', label: t('nav.machines'), allowed: can(Permissions.MachinesManage) },
-    { to: '/admin/layouts', label: t('nav.layouts'), allowed: can(Permissions.LayoutsManage) },
-    { to: '/admin/organisation', label: t('nav.organisation'), allowed: can(Permissions.OrganisationManage) },
-    { to: '/admin/audit', label: t('nav.audit'), allowed: can(Permissions.AuditView) },
-    { to: '/admin/sap', label: t('nav.sap', 'SAP Integration'), allowed: can(Permissions.IntegrationManage) },
+    { key: 'sap', to: '/admin/sap', label: t('nav.sap', 'SAP Integration'), allowed: show('sap', Permissions.IntegrationManage) },
+    { key: 'users', to: '/admin/users', label: t('nav.users'), allowed: show('users', Permissions.UsersManage) },
+    { key: 'machines', to: '/admin/machines', label: t('nav.machines'), allowed: show('machines', Permissions.MachinesManage) },
+    { key: 'layouts', to: '/admin/layouts', label: t('nav.layouts'), allowed: show('layouts', Permissions.LayoutsManage) },
+    { key: 'organisation', to: '/admin/organisation', label: t('nav.organisation'), allowed: show('organisation', Permissions.OrganisationManage) },
+    { key: 'audit', to: '/admin/audit', label: t('nav.audit'), allowed: show('audit', Permissions.AuditView) },
   ].filter((l) => l.allowed);
 
   return (
@@ -56,13 +59,9 @@ export function AppShell() {
         {can(Permissions.ProductionView) ? <NavLink to="/orders">{t('nav.orders', 'SAP Orders')}</NavLink> : null}
         {can(Permissions.ProductionView) ? <NavLink to="/checks" end>{t('nav.checks', 'Check Sheets')}</NavLink> : null}
         {can(Permissions.ProductionView) ? <NavLink to="/checks/report">{t('nav.checkReports', 'Check Reports')}</NavLink> : null}
-        {can(Permissions.ReportsView) ? <NavLink to="/reports">{t('nav.reports')}</NavLink> : null}
-        {can(Permissions.HealthView) ? <NavLink to="/health">{t('nav.health')}</NavLink> : null}
-        {adminLinks.length > 0 ? (
-          <div className="nav-admin">
-            {adminLinks.map((l) => <NavLink key={l.to} to={l.to}>{l.label}</NavLink>)}
-          </div>
-        ) : null}
+        {show('reports', Permissions.ReportsView) ? <NavLink to="/reports">{t('nav.reports')}</NavLink> : null}
+        {show('health', Permissions.HealthView) ? <NavLink to="/health">{t('nav.health')}</NavLink> : null}
+        {adminLinks.length > 0 ? <AdminMenu links={adminLinks} label={t('nav.admin', 'Admin')} /> : null}
       </nav>
 
       <main className="app-main">
@@ -76,6 +75,35 @@ export function AppShell() {
           <span>© {new Date().getFullYear()} {branding?.vendor.fullName}</span>
         </span>
       </footer>
+    </div>
+  );
+}
+
+/** The administration pages under one menu at the right of the navigation bar. */
+function AdminMenu({ links, label }: { links: { to: string; label: string }[]; label: string }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const { pathname } = useLocation();
+  useEffect(() => { setOpen(false); }, [pathname]);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc); };
+  }, [open]);
+  const active = links.some((l) => pathname.startsWith(l.to));
+  return (
+    <div className="nav-admin" ref={ref}>
+      <button type="button" className={`nav-admin-btn${active ? ' active' : ''}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {label} <span aria-hidden="true">▾</span>
+      </button>
+      {open ? (
+        <div className="nav-admin-menu" role="menu">
+          {links.map((l) => <NavLink key={l.to} to={l.to} role="menuitem">{l.label}</NavLink>)}
+        </div>
+      ) : null}
     </div>
   );
 }

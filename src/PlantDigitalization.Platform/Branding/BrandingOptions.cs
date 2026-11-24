@@ -11,6 +11,8 @@ public sealed class BrandingOptions
     public string ProductName { get; set; } = "Plant Digitalization";
     public CustomerBranding Customer { get; set; } = new();
     public VendorBranding Vendor { get; set; } = new();
+    /// <summary>Menu pages left out of the navigation for this installation, for example "audit", "organisation", "health". The pages still work.</summary>
+    public string[] HiddenPages { get; set; } = [];
 }
 
 public sealed class CustomerBranding

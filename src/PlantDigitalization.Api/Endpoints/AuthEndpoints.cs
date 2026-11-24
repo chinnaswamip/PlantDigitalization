@@ -118,6 +118,7 @@ public static class AuthEndpoints
                 Vendor = new { b.Vendor.Name, b.Vendor.LegalSuffix, b.Vendor.FullName, b.Vendor.Website, b.Vendor.SupportEmail,
                     LogoUrl = string.IsNullOrWhiteSpace(b.Vendor.LogoFile) ? null : $"branding/{b.Vendor.LogoFile}" },
                 Version = typeof(AuthEndpoints).Assembly.GetName().Version?.ToString(3),
+                b.HiddenPages,
             });
         }).AllowAnonymous();
     }
