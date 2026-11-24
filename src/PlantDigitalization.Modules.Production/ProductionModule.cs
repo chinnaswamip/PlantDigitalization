@@ -2,6 +2,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using PlantDigitalization.Modules.MachineMonitoring.Live;
+using PlantDigitalization.Modules.Production.CheckSheets;
 using PlantDigitalization.Modules.Production.Counts;
 using PlantDigitalization.Modules.Production.Data;
 using PlantDigitalization.Modules.Production.Oee;
@@ -25,6 +26,7 @@ public static class ProductionModule
 
         services.AddScoped<TimelineLoader>();
         services.AddScoped<ProductionService>();
+        services.AddScoped<CheckSheetService>();
         services.AddHttpClient<SapClient>(c => c.Timeout = TimeSpan.FromSeconds(60));
         services.AddSingleton<SapSyncService>();
         services.AddHostedService(sp => sp.GetRequiredService<SapSyncService>());

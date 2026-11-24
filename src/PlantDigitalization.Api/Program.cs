@@ -168,6 +168,7 @@ app.MapAuthEndpoints();
 app.MapMonitoringEndpoints();
 app.MapAdminEndpoints();
 app.MapProductionEndpoints();
+app.MapCheckSheetEndpoints();
 app.MapDemoEndpoints();
 app.MapHub<MonitoringHub>("/hubs/monitoring");
 

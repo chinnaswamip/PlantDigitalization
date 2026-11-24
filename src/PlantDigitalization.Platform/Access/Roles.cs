@@ -32,7 +32,7 @@ public static class Roles
                 Access.Permissions.UsersManage, Access.Permissions.OrganisationManage, Access.Permissions.AuditView,
                 Access.Permissions.FloorView, Access.Permissions.ReportsView, Access.Permissions.ReportsExport,
                 Access.Permissions.HealthView, Access.Permissions.LayoutsManage, Access.Permissions.MachinesManage,
-                Access.Permissions.ProductionView, Access.Permissions.DowntimeEdit, Access.Permissions.OrdersManage, Access.Permissions.IntegrationManage
+                Access.Permissions.ProductionView, Access.Permissions.DowntimeEdit, Access.Permissions.OrdersManage, Access.Permissions.IntegrationManage, Access.Permissions.ChecksFill
             }),
 
         new RoleDefinition(Supervisor, "Supervisor", "Monitors the plant and works with reports.",
@@ -41,12 +41,12 @@ public static class Roles
             {
                 Access.Permissions.FloorView, Access.Permissions.ReportsView,
                 Access.Permissions.ReportsExport, Access.Permissions.HealthView,
-                Access.Permissions.ProductionView, Access.Permissions.DowntimeEdit, Access.Permissions.OrdersManage
+                Access.Permissions.ProductionView, Access.Permissions.DowntimeEdit, Access.Permissions.OrdersManage, Access.Permissions.ChecksFill
             }),
 
         new RoleDefinition(Operator, "Operator", "Sees the live status and output of the machines assigned to them and records stop reasons.",
             GlobalScope: false, SeesAllMachinesInScope: false,
-            Permissions: new HashSet<string> { Access.Permissions.FloorView, Access.Permissions.ProductionView, Access.Permissions.DowntimeEdit }),
+            Permissions: new HashSet<string> { Access.Permissions.FloorView, Access.Permissions.ProductionView, Access.Permissions.DowntimeEdit, Access.Permissions.ChecksFill }),
     };
 
     public static RoleDefinition? Find(string key) =>

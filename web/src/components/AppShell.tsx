@@ -54,6 +54,8 @@ export function AppShell() {
         {can(Permissions.ProductionView) ? <NavLink to="/oee">{t('nav.oee', 'OEE')}</NavLink> : null}
         {can(Permissions.ProductionView) ? <NavLink to="/downtime">{t('nav.downtime', 'Downtime')}</NavLink> : null}
         {can(Permissions.ProductionView) ? <NavLink to="/orders">{t('nav.orders', 'SAP Orders')}</NavLink> : null}
+        {can(Permissions.ProductionView) ? <NavLink to="/checks" end>{t('nav.checks', 'Check Sheets')}</NavLink> : null}
+        {can(Permissions.ProductionView) ? <NavLink to="/checks/report">{t('nav.checkReports', 'Check Reports')}</NavLink> : null}
         {can(Permissions.ReportsView) ? <NavLink to="/reports">{t('nav.reports')}</NavLink> : null}
         {can(Permissions.HealthView) ? <NavLink to="/health">{t('nav.health')}</NavLink> : null}
         {adminLinks.length > 0 ? (

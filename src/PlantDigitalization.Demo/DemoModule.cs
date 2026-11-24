@@ -14,6 +14,7 @@ public static class DemoModule
         if (!config.GetValue($"{DemoOptions.SectionName}:Enabled", false)) return services;
         services.AddSingleton<SapMockStore>();
         services.AddHostedService<MachineSimulator>();
+        services.AddHostedService<CheckSheetSimulator>();
         return services;
     }
 
@@ -22,6 +23,7 @@ public static class DemoModule
         if (!app.Services.GetRequiredService<IOptions<DemoOptions>>().Value.Enabled) return;
         using var scope = app.Services.CreateScope();
         await DemoSeeder.SeedAsync(scope.ServiceProvider);
+        await DemoCheckSheets.EnsureAsync(scope.ServiceProvider);
     }
 
     public static void MapDemoEndpoints(this WebApplication app)

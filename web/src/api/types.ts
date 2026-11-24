@@ -270,6 +270,7 @@ export const Permissions = {
   DowntimeEdit: 'production.downtime.edit',
   OrdersManage: 'production.orders.manage',
   IntegrationManage: 'production.integration.manage',
+  ChecksFill: 'production.checks.fill',
 } as const;
 
 // ---------------- Production module
@@ -337,3 +338,21 @@ export interface IntegrationStatus {
   runs: IntegrationRun[];
   confirmations: ConfirmationRow[];
 }
+
+// ---------------- Check sheets
+
+export interface CheckItemDto { id: string; text: string; kind: 'ok' | 'number'; method: string | null; unit: string | null; nominal: number | null; lower: number | null; upper: number | null }
+export interface CheckTemplateDto { id: string; code: string; name: string; description: string | null; frequency: 'shift' | 'interval'; intervalMinutes: number; graceMinutes: number; processes: string[]; items: CheckItemDto[] }
+export type SlotStatus = 'done' | 'late' | 'missed' | 'overdue' | 'due' | 'upcoming';
+export interface SlotRow { templateId: string; templateName: string; slotKey: string; index: number; opensUtc: string; dueUtc: string; status: SlotStatus; entryId: number | null; submittedUtc: string | null; submittedBy: string | null; failedItems: number | null }
+export interface MachineChecks { machine: MachineInfo; slots: SlotRow[] }
+export interface CheckTodayResponse { shift: ShiftInfo | null; nowUtc: string; templates: CheckTemplateDto[]; machines: MachineChecks[]; counts: { due: number; overdue: number; done: number; failed: number; upcoming: number } }
+export interface CheckResultDto { itemId: string; text: string; kind: 'ok' | 'number'; method: string | null; unit: string | null; nominal: number | null; lower: number | null; upper: number | null; ok: boolean; value: number | null }
+export interface CheckEntryDto { id: number; templateId: string; templateName: string; machineId: string; machineName: string; slotKey: string; index: number; shiftDate: string; shiftCode: string; opensUtc: string; dueUtc: string; submittedUtc: string; submittedBy: string; late: boolean; failedItems: number; orderNumber: string | null; remarks: string | null; results: CheckResultDto[] }
+export interface CheckStatRow { key: string; label: string; expected: number; onTime: number; late: number; missed: number; failed: number; compliance: number | null; completion: number | null }
+export interface FailedItemRow { itemId: string; text: string; templateName: string; notOk: number; checked: number }
+export interface MeasurementRow { itemId: string; text: string; templateName: string; unit: string | null; nominal: number | null; lower: number | null; upper: number | null; n: number; mean: number | null; min: number | null; max: number | null; stdDev: number | null; cpk: number | null; outOfLimits: number }
+export interface CheckLogRow { entryId: number | null; machineId: string; machineName: string; templateId: string; templateName: string; shiftDate: string; shiftCode: string; index: number; opensUtc: string; dueUtc: string; submittedUtc: string | null; submittedBy: string | null; status: SlotStatus; failedItems: number; remarks: string | null }
+export interface CheckReportResponse { from: string; to: string; shift: string | null; templateId: string | null; summary: CheckStatRow; open: number; templates: CheckStatRow[]; machines: CheckStatRow[]; days: CheckStatRow[]; shifts: CheckStatRow[]; failedItems: FailedItemRow[]; measurements: MeasurementRow[]; log: CheckLogRow[]; allTemplates: CheckTemplateDto[] }
+export interface TrendPoint { submittedUtc: string; machineId: string; machineName: string; value: number; ok: boolean; entryId: number }
+export interface TrendResponse { item: CheckItemDto; templateName: string; points: TrendPoint[] }

@@ -22,10 +22,10 @@ public static class ProductionEndpoints
     public sealed record TagInput(Guid MachineId, DateTime StopStartUtc, string ReasonCode, string? Comment);
     public sealed record OrderAction(Guid? MachineId);
 
-    private sealed record Scope(IResult? Error, Plant? Plant = null, List<Machine>? Machines = null);
+    internal sealed record Scope(IResult? Error, Plant? Plant = null, List<Machine>? Machines = null);
 
     /// <summary>The plant and the machines this user may see in it for the permission, narrowed to the requested ones.</summary>
-    private static async Task<Scope> ScopeAsync(HttpContext http, Guid plantId, string permission, PlatformDbContext platform, MachineAccessService access, Guid[]? machineIds = null)
+    internal static async Task<Scope> ScopeAsync(HttpContext http, Guid plantId, string permission, PlatformDbContext platform, MachineAccessService access, Guid[]? machineIds = null)
     {
         var profile = await http.ProfileAsync();
         if (profile.RequirePlant(permission, plantId) is { } denied) return new(denied);
@@ -36,7 +36,7 @@ public static class ProductionEndpoints
         return new(null, plant, machines);
     }
 
-    private static (DateOnly From, DateOnly To, IResult? Error) Period(Plant plant, DateOnly? from, DateOnly? to)
+    internal static (DateOnly From, DateOnly To, IResult? Error) Period(Plant plant, DateOnly? from, DateOnly? to)
     {
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, plant.ResolveTimeZone()));
         var f = from ?? today.AddDays(-6);

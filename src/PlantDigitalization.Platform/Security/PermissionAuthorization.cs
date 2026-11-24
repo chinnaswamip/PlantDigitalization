@@ -60,5 +60,9 @@ public static class PermissionExtensions
 
     public static string GetUserName(this ClaimsPrincipal user) => user.Identity?.Name ?? "";
 
+    /// <summary>The person's name as shown on screen ("Gurpreet Singh"), or the sign-in name when there is none.</summary>
+    public static string GetDisplayName(this ClaimsPrincipal user) =>
+        user.FindFirst("pd:display_name")?.Value is { Length: > 0 } n ? n : user.GetUserName();
+
     public static string? GetClientIp(this HttpContext http) => http.Connection.RemoteIpAddress?.ToString();
 }

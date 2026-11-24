@@ -16,6 +16,10 @@ public sealed class ProductionDbContext(DbContextOptions<ProductionDbContext> op
     public DbSet<ProductionOrder> Orders => Set<ProductionOrder>();
     public DbSet<SapConfirmation> Confirmations => Set<SapConfirmation>();
     public DbSet<IntegrationRun> IntegrationRuns => Set<IntegrationRun>();
+    public DbSet<CheckSheetTemplate> CheckTemplates => Set<CheckSheetTemplate>();
+    public DbSet<CheckItem> CheckItems => Set<CheckItem>();
+    public DbSet<CheckEntry> CheckEntries => Set<CheckEntry>();
+    public DbSet<CheckResult> CheckResults => Set<CheckResult>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -109,6 +113,50 @@ public sealed class ProductionDbContext(DbContextOptions<ProductionDbContext> op
             e.Property(x => x.Status).HasMaxLength(16);
             e.Property(x => x.Message).HasMaxLength(1000);
             e.HasIndex(x => x.StartedUtc);
+        });
+
+        b.Entity<CheckSheetTemplate>(e =>
+        {
+            e.ToTable("check_templates", t => t.HasCheckConstraint("ck_check_templates_frequency", "frequency IN ('shift', 'interval')"));
+            e.Property(x => x.Code).HasMaxLength(24);
+            e.Property(x => x.Name).HasMaxLength(120);
+            e.Property(x => x.Description).HasMaxLength(400);
+            e.Property(x => x.Frequency).HasMaxLength(16);
+            e.HasIndex(x => new { x.PlantId, x.Code }).IsUnique();
+            e.HasMany(x => x.Items).WithOne().HasForeignKey(i => i.TemplateId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<CheckItem>(e =>
+        {
+            e.ToTable("check_items", t => t.HasCheckConstraint("ck_check_items_kind", "kind IN ('ok', 'number')"));
+            e.Property(x => x.Text).HasMaxLength(200);
+            e.Property(x => x.Kind).HasMaxLength(16);
+            e.Property(x => x.Method).HasMaxLength(80);
+            e.Property(x => x.Unit).HasMaxLength(16);
+        });
+
+        b.Entity<CheckEntry>(e =>
+        {
+            e.ToTable("check_entries");
+            e.Property(x => x.Id).UseIdentityAlwaysColumn();
+            e.Property(x => x.SlotKey).HasMaxLength(32);
+            e.Property(x => x.ShiftCode).HasMaxLength(8);
+            e.Property(x => x.SubmittedByName).HasMaxLength(200);
+            e.Property(x => x.OrderNumber).HasMaxLength(20);
+            e.Property(x => x.Remarks).HasMaxLength(500);
+            // A slot is filled once.
+            e.HasIndex(x => new { x.TemplateId, x.MachineId, x.SlotKey }).IsUnique();
+            e.HasIndex(x => new { x.PlantId, x.ShiftDate });
+            e.HasOne<CheckSheetTemplate>().WithMany().HasForeignKey(x => x.TemplateId).OnDelete(DeleteBehavior.Restrict);
+            e.HasMany(x => x.Results).WithOne().HasForeignKey(r => r.EntryId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<CheckResult>(e =>
+        {
+            e.ToTable("check_results");
+            e.Property(x => x.Id).UseIdentityAlwaysColumn();
+            e.HasIndex(x => x.ItemId);
+            e.HasOne<CheckItem>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
         });
     }
 }
