@@ -22,6 +22,8 @@ public sealed class DemoOptions
     public string[] LiveMachines { get; set; } = [];
     /// <summary>Machines whose check sheets the simulated operators leave open for 2.5 hours, so the presenter can fill them in.</summary>
     public string[] ChecksLeftOpen { get; set; } = ["HOB-01", "SHP-01"];
+    /// <summary>Rejects are entered by hand against the job (as at GNA) rather than counted by the machine.</summary>
+    public bool ManualRejects { get; set; } = true;
     /// <summary>The SAP plant the stand-in S/4HANA serves.</summary>
     public string SapPlant { get; set; } = "1100";
 }

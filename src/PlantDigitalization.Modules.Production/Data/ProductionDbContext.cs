@@ -20,6 +20,10 @@ public sealed class ProductionDbContext(DbContextOptions<ProductionDbContext> op
     public DbSet<CheckItem> CheckItems => Set<CheckItem>();
     public DbSet<CheckEntry> CheckEntries => Set<CheckEntry>();
     public DbSet<CheckResult> CheckResults => Set<CheckResult>();
+    public DbSet<MachineComponent> Components => Set<MachineComponent>();
+    public DbSet<RejectReason> RejectReasons => Set<RejectReason>();
+    public DbSet<RejectionEntry> Rejections => Set<RejectionEntry>();
+    public DbSet<OperatorShift> OperatorShifts => Set<OperatorShift>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -72,6 +76,8 @@ public sealed class ProductionDbContext(DbContextOptions<ProductionDbContext> op
             e.ToTable("production_counts");
             e.Property(x => x.Id).UseIdentityAlwaysColumn();
             e.HasIndex(x => new { x.MachineId, x.TimestampUtc });
+            e.HasIndex(x => x.RejectionId).IsUnique().HasFilter("rejection_id IS NOT NULL");
+            e.HasOne<RejectionEntry>().WithMany().HasForeignKey(x => x.RejectionId).OnDelete(DeleteBehavior.Cascade);
         });
 
         b.Entity<ProductionOrder>(e =>
@@ -157,6 +163,54 @@ public sealed class ProductionDbContext(DbContextOptions<ProductionDbContext> op
             e.Property(x => x.Id).UseIdentityAlwaysColumn();
             e.HasIndex(x => x.ItemId);
             e.HasOne<CheckItem>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<MachineComponent>(e =>
+        {
+            e.ToTable("machine_components", t => t.HasCheckConstraint("ck_machine_components_cycle", "cycle_seconds > 0"));
+            e.HasKey(x => new { x.MachineId, x.Material });
+            e.Property(x => x.Material).HasMaxLength(40);
+            e.Property(x => x.Description).HasMaxLength(120);
+            e.Property(x => x.UpdatedBy).HasMaxLength(200);
+        });
+
+        b.Entity<RejectReason>(e =>
+        {
+            e.ToTable("reject_reasons");
+            e.HasKey(x => x.Code);
+            e.Property(x => x.Code).HasMaxLength(16);
+            e.Property(x => x.Name).HasMaxLength(80);
+            e.Property(x => x.Category).HasMaxLength(60);
+        });
+
+        b.Entity<RejectionEntry>(e =>
+        {
+            e.ToTable("rejections", t =>
+            {
+                t.HasCheckConstraint("ck_rejections_quantity", "quantity > 0");
+                t.HasCheckConstraint("ck_rejections_disposition", "disposition IN ('scrap', 'rework')");
+            });
+            e.Property(x => x.Id).UseIdentityAlwaysColumn();
+            e.Property(x => x.OrderNumber).HasMaxLength(20);
+            e.Property(x => x.Material).HasMaxLength(40);
+            e.Property(x => x.ShiftCode).HasMaxLength(8);
+            e.Property(x => x.ReasonCode).HasMaxLength(16);
+            e.Property(x => x.Disposition).HasMaxLength(16);
+            e.Property(x => x.Remarks).HasMaxLength(300);
+            e.Property(x => x.EnteredByName).HasMaxLength(200);
+            e.HasIndex(x => new { x.PlantId, x.ShiftDate });
+            e.HasIndex(x => new { x.MachineId, x.AttributedUtc });
+            e.HasOne<RejectReason>().WithMany().HasForeignKey(x => x.ReasonCode).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<OperatorShift>(e =>
+        {
+            e.ToTable("operator_shifts");
+            e.Property(x => x.Id).UseIdentityAlwaysColumn();
+            e.Property(x => x.ShiftCode).HasMaxLength(8);
+            e.Property(x => x.OperatorName).HasMaxLength(200);
+            e.HasIndex(x => new { x.PlantId, x.ShiftDate });
+            e.HasIndex(x => new { x.MachineId, x.SignedOnUtc });
         });
     }
 }

@@ -423,6 +423,46 @@ namespace PlantDigitalization.Modules.Production.Data.Migrations
                     b.ToTable("integration_runs", "production");
                 });
 
+            modelBuilder.Entity("PlantDigitalization.Modules.Production.Domain.MachineComponent", b =>
+                {
+                    b.Property<Guid>("MachineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("machine_id");
+
+                    b.Property<string>("Material")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("material");
+
+                    b.Property<double>("CycleSeconds")
+                        .HasColumnType("double precision")
+                        .HasColumnName("cycle_seconds");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("description");
+
+                    b.Property<string>("UpdatedBy")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("updated_by");
+
+                    b.Property<DateTime>("UpdatedUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_utc");
+
+                    b.HasKey("MachineId", "Material")
+                        .HasName("pk_machine_components");
+
+                    b.ToTable("machine_components", "production", t =>
+                        {
+                            t.HasCheckConstraint("ck_machine_components_cycle", "cycle_seconds > 0");
+                        });
+                });
+
             modelBuilder.Entity("PlantDigitalization.Modules.Production.Domain.MachineProfile", b =>
                 {
                     b.Property<Guid>("MachineId")
@@ -473,6 +513,59 @@ namespace PlantDigitalization.Modules.Production.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("PlantDigitalization.Modules.Production.Domain.OperatorShift", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid>("MachineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("machine_id");
+
+                    b.Property<string>("OperatorName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("operator_name");
+
+                    b.Property<Guid>("PlantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("plant_id");
+
+                    b.Property<string>("ShiftCode")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("shift_code");
+
+                    b.Property<DateOnly>("ShiftDate")
+                        .HasColumnType("date")
+                        .HasColumnName("shift_date");
+
+                    b.Property<DateTime>("SignedOnUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("signed_on_utc");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_operator_shifts");
+
+                    b.HasIndex("MachineId", "SignedOnUtc")
+                        .HasDatabaseName("ix_operator_shifts_machine_id_signed_on_utc");
+
+                    b.HasIndex("PlantId", "ShiftDate")
+                        .HasDatabaseName("ix_operator_shifts_plant_id_shift_date");
+
+                    b.ToTable("operator_shifts", "production");
+                });
+
             modelBuilder.Entity("PlantDigitalization.Modules.Production.Domain.ProductionCount", b =>
                 {
                     b.Property<long>("Id")
@@ -494,12 +587,21 @@ namespace PlantDigitalization.Modules.Production.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("reject");
 
+                    b.Property<long?>("RejectionId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("rejection_id");
+
                     b.Property<DateTime>("TimestampUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("timestamp_utc");
 
                     b.HasKey("Id")
                         .HasName("pk_production_counts");
+
+                    b.HasIndex("RejectionId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_production_counts_rejection_id")
+                        .HasFilter("rejection_id IS NOT NULL");
 
                     b.HasIndex("MachineId", "TimestampUtc")
                         .HasDatabaseName("ix_production_counts_machine_id_timestamp_utc");
@@ -604,6 +706,131 @@ namespace PlantDigitalization.Modules.Production.Data.Migrations
                         .HasDatabaseName("ix_production_orders_plant_id_status");
 
                     b.ToTable("production_orders", "production");
+                });
+
+            modelBuilder.Entity("PlantDigitalization.Modules.Production.Domain.RejectReason", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("code");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("category");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("name");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.HasKey("Code")
+                        .HasName("pk_reject_reasons");
+
+                    b.ToTable("reject_reasons", "production");
+                });
+
+            modelBuilder.Entity("PlantDigitalization.Modules.Production.Domain.RejectionEntry", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("AttributedUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("attributed_utc");
+
+                    b.Property<string>("Disposition")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("disposition");
+
+                    b.Property<Guid?>("EnteredBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("entered_by");
+
+                    b.Property<string>("EnteredByName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("entered_by_name");
+
+                    b.Property<DateTime>("EnteredUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("entered_utc");
+
+                    b.Property<Guid>("MachineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("machine_id");
+
+                    b.Property<string>("Material")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("material");
+
+                    b.Property<string>("OrderNumber")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("order_number");
+
+                    b.Property<Guid>("PlantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("plant_id");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer")
+                        .HasColumnName("quantity");
+
+                    b.Property<string>("ReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("reason_code");
+
+                    b.Property<string>("Remarks")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("remarks");
+
+                    b.Property<string>("ShiftCode")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("shift_code");
+
+                    b.Property<DateOnly>("ShiftDate")
+                        .HasColumnType("date")
+                        .HasColumnName("shift_date");
+
+                    b.HasKey("Id")
+                        .HasName("pk_rejections");
+
+                    b.HasIndex("ReasonCode")
+                        .HasDatabaseName("ix_rejections_reason_code");
+
+                    b.HasIndex("MachineId", "AttributedUtc")
+                        .HasDatabaseName("ix_rejections_machine_id_attributed_utc");
+
+                    b.HasIndex("PlantId", "ShiftDate")
+                        .HasDatabaseName("ix_rejections_plant_id_shift_date");
+
+                    b.ToTable("rejections", "production", t =>
+                        {
+                            t.HasCheckConstraint("ck_rejections_disposition", "disposition IN ('scrap', 'rework')");
+
+                            t.HasCheckConstraint("ck_rejections_quantity", "quantity > 0");
+                        });
                 });
 
             modelBuilder.Entity("PlantDigitalization.Modules.Production.Domain.SapConfirmation", b =>
@@ -804,6 +1031,25 @@ namespace PlantDigitalization.Modules.Production.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_downtime_entries_downtime_reasons_reason_code");
+                });
+
+            modelBuilder.Entity("PlantDigitalization.Modules.Production.Domain.ProductionCount", b =>
+                {
+                    b.HasOne("PlantDigitalization.Modules.Production.Domain.RejectionEntry", null)
+                        .WithMany()
+                        .HasForeignKey("RejectionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_production_counts_rejections_rejection_id");
+                });
+
+            modelBuilder.Entity("PlantDigitalization.Modules.Production.Domain.RejectionEntry", b =>
+                {
+                    b.HasOne("PlantDigitalization.Modules.Production.Domain.RejectReason", null)
+                        .WithMany()
+                        .HasForeignKey("ReasonCode")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_rejections_reject_reasons_reason_code");
                 });
 
             modelBuilder.Entity("PlantDigitalization.Modules.Production.Domain.CheckEntry", b =>

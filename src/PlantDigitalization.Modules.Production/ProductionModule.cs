@@ -5,6 +5,7 @@ using PlantDigitalization.Modules.MachineMonitoring.Live;
 using PlantDigitalization.Modules.Production.CheckSheets;
 using PlantDigitalization.Modules.Production.Counts;
 using PlantDigitalization.Modules.Production.Data;
+using PlantDigitalization.Modules.Production.Jobs;
 using PlantDigitalization.Modules.Production.Oee;
 using PlantDigitalization.Modules.Production.Orders;
 using PlantDigitalization.Modules.Production.Sap;
@@ -27,6 +28,7 @@ public static class ProductionModule
         services.AddScoped<TimelineLoader>();
         services.AddScoped<ProductionService>();
         services.AddScoped<CheckSheetService>();
+        services.AddScoped<JobService>();
         services.AddHttpClient<SapClient>(c => c.Timeout = TimeSpan.FromSeconds(60));
         services.AddSingleton<SapSyncService>();
         services.AddHostedService(sp => sp.GetRequiredService<SapSyncService>());

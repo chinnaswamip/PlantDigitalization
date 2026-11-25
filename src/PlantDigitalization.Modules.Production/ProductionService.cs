@@ -17,7 +17,8 @@ public sealed record ShiftDto(DateOnly Date, string Code, string Name, DateTime 
 
 public sealed record MachineInfo(Guid MachineId, int MachineNumber, string DisplayName, string Kind, string Process, string? Model, string? SignalSource, string? WorkCenter);
 
-public sealed record OrderBrief(string OrderNumber, string Material, string MaterialDescription, int PlannedQuantity, int Produced, double StandardCycleSeconds, DateTime? ActualStartUtc);
+/// <summary>A job on a machine. <see cref="StandardCycleSeconds"/> is the cycle time used for its target; <see cref="CycleSource"/> says where it came from.</summary>
+public sealed record OrderBrief(string OrderNumber, string Material, string MaterialDescription, int PlannedQuantity, int Produced, double StandardCycleSeconds, DateTime? ActualStartUtc, string CycleSource);
 
 public sealed record LiveMachine(MachineInfo Machine, string Status, DateTime? StatusSinceUtc, OrderBrief? Order, OeeFigures Figures, int UntaggedStops);
 
@@ -48,7 +49,7 @@ public sealed record MachineDetail(MachineInfo Machine, string Status, DateTime?
 public sealed record OrderRow(string OrderNumber, string Operation, string Material, string MaterialDescription, string WorkCenter, Guid? MachineId, string? MachineName,
     int PlannedQuantity, string Unit, double StandardCycleSeconds, DateTime PlannedStartUtc, DateTime PlannedEndUtc, string Status,
     DateTime? ActualStartUtc, DateTime? ActualEndUtc, int Produced, int Good, int Reject, int ConfirmedYield, int ConfirmedScrap, DateTime SyncedUtc,
-    double? ExpectedMinutes, double? ActualRunMinutes);
+    double? ExpectedMinutes, double? ActualRunMinutes, string CycleSource);
 
 /// <summary>
 /// Answers the production questions: what each machine is making now and how it stands against target,
@@ -105,6 +106,7 @@ public sealed class ProductionService(ProductionDbContext db, TimelineLoader tim
             .ToListAsync(ct);
         var reasons = await db.Reasons.AsNoTracking().ToDictionaryAsync(r => r.Code, ct);
         var profiles = await ProfilesAsync(ids, ct);
+        var components = await ComponentCyclesAsync(ids, ct);
 
         var entryMap = entries.ToDictionary(e => (e.MachineId, e.StopStartUtc));
         var contexts = machines.ToDictionary(m => m.Id, m => new MachineContext
@@ -114,6 +116,7 @@ public sealed class ProductionService(ProductionDbContext db, TimelineLoader tim
             Orders = orders.Where(o => o.MachineId == m.Id).OrderBy(o => o.ActualStartUtc).ToList(),
             PlannedStopStarts = entries.Where(e => e.MachineId == m.Id && reasons.TryGetValue(e.ReasonCode, out var r) && r.IsPlanned)
                 .Select(e => e.StopStartUtc).ToHashSet(),
+            ComponentCycles = components.GetValueOrDefault(m.Id) ?? new Dictionary<string, double>(),
         });
         return new Loaded(segments, counts, contexts, entryMap, reasons, profiles);
     }
@@ -121,8 +124,19 @@ public sealed class ProductionService(ProductionDbContext db, TimelineLoader tim
     private static int Produced(ProductionOrder o, ILookup<Guid, ProductionCount> counts, DateTime nowUtc) =>
         o.MachineId is { } mid ? counts[mid].Where(c => c.TimestampUtc >= o.ActualStartUtc && c.TimestampUtc < (o.ActualEndUtc ?? nowUtc.AddYears(1))).Sum(c => c.Good) : 0;
 
-    private static OrderBrief Brief(ProductionOrder o, int produced) =>
-        new(o.OrderNumber, o.Material, o.MaterialDescription, o.PlannedQuantity, produced, o.StandardCycleSeconds, o.ActualStartUtc);
+    private static OrderBrief Brief(ProductionOrder o, int produced, MachineContext ctx)
+    {
+        var (cycle, source) = ctx.CycleFor(o);
+        return new(o.OrderNumber, o.Material, o.MaterialDescription, o.PlannedQuantity, produced, cycle, o.ActualStartUtc, source);
+    }
+
+    /// <summary>Cycle time of each component on each machine.</summary>
+    public async Task<Dictionary<Guid, Dictionary<string, double>>> ComponentCyclesAsync(IEnumerable<Guid> machineIds, CancellationToken ct = default)
+    {
+        var ids = machineIds.ToList();
+        return (await db.Components.AsNoTracking().Where(c => ids.Contains(c.MachineId)).ToListAsync(ct))
+            .GroupBy(c => c.MachineId).ToDictionary(g => g.Key, g => g.ToDictionary(c => c.Material, c => c.CycleSeconds));
+    }
 
     // ---------------------------------------------------------------- live: the shift now
     public async Task<LiveResponse> LiveAsync(Plant plant, IReadOnlyList<Machine> machines, CancellationToken ct = default)
@@ -145,7 +159,7 @@ public sealed class ProductionService(ProductionDbContext db, TimelineLoader tim
             var state = live.Get(m.Id);
             var untagged = StopsOf(m, data, shift.StartUtc, now, now).Count(s => s.ReasonCode is null && s.Minutes >= ReasonThresholdMinutes);
             rows.Add(new LiveMachine(Info(m, data.Profiles.GetValueOrDefault(m.Id)), state.Status, state.StatusSinceUtc,
-                order is null ? null : Brief(order, orderCounts.GetValueOrDefault(order.OrderNumber)), figures, untagged));
+                order is null ? null : Brief(order, orderCounts.GetValueOrDefault(order.OrderNumber), ctx), figures, untagged));
         }
 
         var hours = Hours(shift, now, machines, data);
@@ -338,8 +352,34 @@ public sealed class ProductionService(ProductionDbContext db, TimelineLoader tim
             : [];
 
         return new MachineDetail(Info(machine, profile), state.Status, state.StatusSinceUtc, shift is null ? null : ShiftDto.From(shift), figures,
-            order is null ? null : Brief(order, produced), shift is null ? [] : Hours(shift, now, [machine], data), stops,
-            next.Select(o => Brief(o, 0)).ToList());
+            order is null ? null : Brief(order, produced, ctx), shift is null ? [] : Hours(shift, now, [machine], data), stops,
+            next.Select(o => Brief(o, 0, ctx)).ToList());
+    }
+
+    // ---------------------------------------------------------------- figures for arbitrary windows (the operator report)
+    public sealed record Window(Guid MachineId, DateTime StartUtc, DateTime EndUtc, DateTime BreakStartUtc, DateTime BreakEndUtc);
+
+    /// <summary>OEE figures and stops still without a reason for each window, loaded in one pass over the span they cover.</summary>
+    public async Task<List<(OeeFigures Figures, int Untagged, List<string> Orders)>> WindowFiguresAsync(
+        IReadOnlyList<Machine> machines, IReadOnlyList<Window> windows, CancellationToken ct = default)
+    {
+        if (windows.Count == 0) return [];
+        var now = clock.GetUtcNow().UtcDateTime;
+        var used = machines.Where(m => windows.Any(w => w.MachineId == m.Id)).ToList();
+        var data = await LoadAsync(used, windows.Min(w => w.StartUtc), windows.Max(w => w.EndUtc), now, ct);
+        var byId = used.ToDictionary(m => m.Id);
+        var result = new List<(OeeFigures, int, List<string>)>();
+        foreach (var w in windows)
+        {
+            if (!byId.TryGetValue(w.MachineId, out var m)) { result.Add((new OeeFigures(), 0, [])); continue; }
+            var ctx = data.Contexts[m.Id];
+            var f = OeeMath.ForWindow(w.StartUtc, w.EndUtc, w.BreakStartUtc, w.BreakEndUtc, now, now, data.Segments[m.Id], data.Counts[m.Id].ToList(), ctx);
+            var end = w.EndUtc < now ? w.EndUtc : now;
+            var untagged = StopsOf(m, data, w.StartUtc, end, now).Count(x => x.StartUtc >= w.StartUtc && x.ReasonCode is null && x.Minutes >= ReasonThresholdMinutes);
+            var orders = ctx.Orders.Where(o => o.ActualStartUtc < end && (o.ActualEndUtc ?? now) > w.StartUtc).Select(o => o.OrderNumber).ToList();
+            result.Add((f, untagged, orders));
+        }
+        return result;
     }
 
     // ---------------------------------------------------------------- orders, target against actual
@@ -353,6 +393,7 @@ public sealed class ProductionService(ProductionDbContext db, TimelineLoader tim
         var orders = await query.OrderByDescending(o => o.PlannedStartUtc).Take(400).ToListAsync(ct);
         orders = orders.Where(o => o.MachineId is null || ids.Contains(o.MachineId.Value)).ToList();
 
+        var cycles = await ComponentCyclesAsync(ids, ct);
         var started = orders.Where(o => o.ActualStartUtc is not null && o.MachineId is not null).ToList();
         var countRows = new Dictionary<string, (int Good, int Reject)>();
         if (started.Count > 0)
@@ -373,12 +414,15 @@ public sealed class ProductionService(ProductionDbContext db, TimelineLoader tim
         {
             var (good, reject) = countRows.GetValueOrDefault(o.OrderNumber);
             var runEnd = o.ActualEndUtc ?? (o.ActualStartUtc is not null ? now : (DateTime?)null);
+            var component = o.MachineId is { } m0 && cycles.TryGetValue(m0, out var mc) && mc.TryGetValue(o.Material, out var cs) && cs > 0 ? cs : (double?)null;
+            var cycle = component ?? o.StandardCycleSeconds;
+            var source = component is not null ? CycleSources.Component : CycleSources.Routing;
             return new OrderRow(o.OrderNumber, o.Operation, o.Material, o.MaterialDescription, o.WorkCenter, o.MachineId,
-                o.MachineId is { } mid ? names.GetValueOrDefault(mid) : null, o.PlannedQuantity, o.Unit, o.StandardCycleSeconds,
+                o.MachineId is { } mid ? names.GetValueOrDefault(mid) : null, o.PlannedQuantity, o.Unit, cycle,
                 o.PlannedStartUtc, o.PlannedEndUtc, o.Status, o.ActualStartUtc, o.ActualEndUtc, good + reject, good, reject,
                 o.ConfirmedYield, o.ConfirmedScrap, o.SyncedUtc,
-                o.StandardCycleSeconds > 0 ? Math.Round(o.PlannedQuantity * o.StandardCycleSeconds / 60, 1) : null,
-                runEnd is { } re && o.ActualStartUtc is { } rs ? Math.Round((re - rs).TotalMinutes, 1) : null);
+                cycle > 0 ? Math.Round(o.PlannedQuantity * cycle / 60, 1) : null,
+                runEnd is { } re && o.ActualStartUtc is { } rs ? Math.Round((re - rs).TotalMinutes, 1) : null, source);
         }).ToList();
     }
 }

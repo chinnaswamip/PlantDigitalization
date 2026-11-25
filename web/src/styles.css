@@ -35,11 +35,11 @@ h2 { font-size: 18px; } h3 { font-size: 15px; margin-bottom: 10px; }
 .role-tag { background: var(--brand-soft); color: var(--brand-dark); border: 1px solid color-mix(in srgb, var(--brand) 25%, #fff); border-radius: 16px; padding: 4px 12px; font-weight: 700; font-size: 11.5px; letter-spacing: .04em; }
 .plant-select { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
 .app-nav { display: flex; flex-wrap: wrap; background: var(--brand); padding: 0 12px; }
-.app-nav a { color: #fff; text-decoration: none; font-weight: 700; font-size: 13.5px; letter-spacing: .03em; text-transform: uppercase; padding: 14px 18px; }
+.app-nav a { color: #fff; text-decoration: none; font-weight: 700; font-size: 13px; letter-spacing: .02em; text-transform: uppercase; padding: 14px 12px; }
 .app-nav a.active { background: color-mix(in srgb, #fff 18%, var(--brand)); }
 .app-nav a:hover { background: color-mix(in srgb, #fff 10%, var(--brand)); }
 .nav-admin { margin-left: auto; position: relative; }
-.nav-admin-btn { background: none; border: 0; color: #fff; font: inherit; font-weight: 700; font-size: 13.5px; letter-spacing: .03em; text-transform: uppercase; padding: 14px 18px; cursor: pointer; }
+.nav-admin-btn { background: none; border: 0; color: #fff; font: inherit; font-weight: 700; font-size: 13px; letter-spacing: .02em; text-transform: uppercase; padding: 14px 12px; cursor: pointer; }
 .nav-admin-btn:hover, .nav-admin-btn[aria-expanded="true"] { background: color-mix(in srgb, #fff 10%, var(--brand)); }
 .nav-admin-btn.active { background: color-mix(in srgb, #fff 18%, var(--brand)); }
 .nav-admin-menu { position: absolute; right: 0; top: 100%; z-index: 50; min-width: 220px; background: #fff; border: 1px solid var(--line); border-radius: 0 0 10px 10px; box-shadow: 0 12px 28px rgba(15,23,42,.18); padding: 6px; display: grid; }
@@ -607,3 +607,24 @@ tr.cs-sel td { background: #EFF6FF; }
 .cs-trend .run { fill: none; stroke: #1F4E79; stroke-width: 1; opacity: .45; }
 .cs-trend .pt { fill: #1F4E79; } .cs-trend .pt.bad { fill: #DC2626; stroke: #fff; stroke-width: 1; }
 @media (max-width: 700px) { .cs-item { flex-direction: column; align-items: stretch; } }
+
+/* ---- job entry, operator report, cycle times */
+.jb-op { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13.5px; }
+.jb-figs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; background: #F8FAFC; border-radius: 8px; padding: 8px 10px; }
+.jb-figs div { display: grid; } .jb-figs small { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; } .jb-figs b { font-size: 18px; }
+.jb-jobs { display: grid; gap: 4px; }
+.jb-job { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; }
+.jb-job .right { text-align: right; }
+.jb-form { display: grid; gap: 12px; } .jb-form .field { display: grid; gap: 4px; }
+.jb-row { display: flex; gap: 24px; align-items: flex-end; flex-wrap: wrap; }
+.jb-qty { width: 140px; font-size: 22px; text-align: right; }
+.jb-reasons { display: grid; gap: 8px; }
+.cs-ok .btn.sel-warn { background: #F59E0B; border-color: #F59E0B; color: #fff; }
+.ct-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(560px, 1fr)); gap: 12px; }
+.ct-card { margin: 0; display: grid; gap: 8px; align-content: start; }
+.ct-hd { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; } .ct-hd b { font-size: 16px; }
+.ct-default { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); } .ct-default input { width: 80px; text-align: right; }
+.ct-input { width: 90px; text-align: right; }
+.ct-add select { width: 100%; }
+.ct-rule { font-size: 13px; background: #F1F5F9; border-radius: 8px; padding: 8px 12px; }
+@media (max-width: 700px) { .ct-grid { grid-template-columns: 1fr; } .jb-figs { grid-template-columns: repeat(2, 1fr); } }

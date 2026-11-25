@@ -19,6 +19,9 @@ import { OrdersPage } from './pages/production/OrdersPage';
 import { IntegrationPage } from './pages/production/IntegrationPage';
 import { ChecksPage } from './pages/production/ChecksPage';
 import { CheckReportPage } from './pages/production/CheckReportPage';
+import { JobEntryPage } from './pages/production/JobEntryPage';
+import { OperatorReportPage } from './pages/production/OperatorReportPage';
+import { CycleTimesPage } from './pages/admin/CycleTimesPage';
 import type { ReactElement } from 'react';
 
 function Guard({ permission, children }: { permission: string; children: ReactElement }) {
@@ -46,6 +49,9 @@ export function App() {
         <Route path="oee" element={<Guard permission={Permissions.ProductionView}><OeePage /></Guard>} />
         <Route path="downtime" element={<Guard permission={Permissions.ProductionView}><DowntimePage /></Guard>} />
         <Route path="orders" element={<Guard permission={Permissions.ProductionView}><OrdersPage /></Guard>} />
+        <Route path="jobs" element={<Guard permission={Permissions.ProductionView}><JobEntryPage /></Guard>} />
+        <Route path="operators" element={<Guard permission={Permissions.ProductionView}><OperatorReportPage /></Guard>} />
+        <Route path="admin/cycle-times" element={<Guard permission={Permissions.MachinesManage}><CycleTimesPage /></Guard>} />
         <Route path="checks" element={<Guard permission={Permissions.ProductionView}><ChecksPage /></Guard>} />
         <Route path="checks/report" element={<Guard permission={Permissions.ProductionView}><CheckReportPage /></Guard>} />
         <Route path="admin/sap" element={<Guard permission={Permissions.IntegrationManage}><IntegrationPage /></Guard>} />

@@ -15,6 +15,7 @@ public static class DemoModule
         services.AddSingleton<SapMockStore>();
         services.AddHostedService<MachineSimulator>();
         services.AddHostedService<CheckSheetSimulator>();
+        services.AddHostedService<DemoFloorOperators>();
         return services;
     }
 
@@ -24,6 +25,7 @@ public static class DemoModule
         using var scope = app.Services.CreateScope();
         await DemoSeeder.SeedAsync(scope.ServiceProvider);
         await DemoCheckSheets.EnsureAsync(scope.ServiceProvider);
+        await DemoJobs.EnsureAsync(scope.ServiceProvider);
     }
 
     public static void MapDemoEndpoints(this WebApplication app)

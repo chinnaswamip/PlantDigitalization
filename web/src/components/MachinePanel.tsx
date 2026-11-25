@@ -57,7 +57,7 @@ export function MachinePanel({ machineId, onClose }: { machineId: string; onClos
                   <>
                     <div className="order-line"><b className="mono">{d.order.orderNumber}</b> · {d.order.material} · {d.order.materialDescription}</div>
                     <Progress value={d.order.produced} total={d.order.plannedQuantity} label={t('prod.goodOfPlanned', 'Good parts of the planned quantity')} />
-                    <div className="meta">{t('prod.stdCycle', 'Standard cycle')} {d.order.standardCycleSeconds.toFixed(0)} s · {t('prod.startedAt', 'started')} {plantTime(d.order.actualStartUtc, tz, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })}</div>
+                    <div className="meta">{t('prod.cycle', 'Cycle time')} {d.order.standardCycleSeconds.toFixed(0)} s <span className="muted">({d.order.cycleSource === 'component' ? t('prod.src.component', 'component on this machine') : d.order.cycleSource === 'routing' ? t('prod.src.routing', 'SAP routing') : t('prod.src.machine', 'machine default')})</span> · {t('prod.startedAt', 'started')} {plantTime(d.order.actualStartUtc, tz, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })}</div>
                   </>
                 ) : <div className="muted">{t('prod.noOrder', 'No order running.')}</div>}
                 {d.nextOrders.length > 0 ? <div className="meta">{t('prod.next', 'Next')}: {d.nextOrders.map((o) => `${o.orderNumber} (${o.material}, ${num(o.plannedQuantity)})`).join(' · ')}</div> : null}

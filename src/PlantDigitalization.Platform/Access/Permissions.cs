@@ -25,11 +25,12 @@ public static class Permissions
     public const string OrdersManage = "production.orders.manage";
     public const string IntegrationManage = "production.integration.manage";
     public const string ChecksFill = "production.checks.fill";
+    public const string RejectsEnter = "production.rejects.enter";
 
     public static readonly IReadOnlyList<string> All = new[]
     {
         UsersManage, OrganisationManage, AuditView,
         FloorView, ReportsView, ReportsExport, HealthView, LayoutsManage, MachinesManage,
-        ProductionView, DowntimeEdit, OrdersManage, IntegrationManage, ChecksFill
+        ProductionView, DowntimeEdit, OrdersManage, IntegrationManage, ChecksFill, RejectsEnter
     };
 }

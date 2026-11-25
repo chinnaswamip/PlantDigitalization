@@ -64,18 +64,32 @@ public sealed class MachineContext
     public required IReadOnlyList<ProductionOrder> Orders { get; init; }
     /// <summary>Starts of stops whose reason is a planned one.</summary>
     public required IReadOnlySet<DateTime> PlannedStopStarts { get; init; }
+    /// <summary>Cycle time of each component (material) on this machine, in seconds.</summary>
+    public IReadOnlyDictionary<string, double> ComponentCycles { get; init; } = new Dictionary<string, double>();
 
-    /// <summary>Standard cycle time in force at a moment: the running order's, else the machine's.</summary>
-    public double CycleAt(DateTime utc, DateTime nowUtc)
+    /// <summary>
+    /// Cycle time for an order on this machine and where it comes from: the component's cycle time set for this
+    /// machine, else the SAP routing's standard time, else the machine's default.
+    /// </summary>
+    public (double Seconds, string Source) CycleFor(ProductionOrder? o)
     {
-        foreach (var o in Orders)
-            if (o.ActualStartUtc is { } s && s <= utc && utc < (o.ActualEndUtc ?? nowUtc.AddYears(1)) && o.StandardCycleSeconds > 0)
-                return o.StandardCycleSeconds;
-        return DefaultCycleSeconds;
+        if (o is not null && ComponentCycles.TryGetValue(o.Material, out var c) && c > 0) return (c, CycleSources.Component);
+        if (o is not null && o.StandardCycleSeconds > 0) return (o.StandardCycleSeconds, CycleSources.Routing);
+        return (DefaultCycleSeconds, CycleSources.Machine);
     }
+
+    /// <summary>Cycle time in force at a moment, for the order running then (see <see cref="CycleFor"/>).</summary>
+    public double CycleAt(DateTime utc, DateTime nowUtc) => CycleFor(OrderAt(utc, nowUtc)).Seconds;
 
     public ProductionOrder? OrderAt(DateTime utc, DateTime nowUtc) =>
         Orders.FirstOrDefault(o => o.ActualStartUtc is { } s && s <= utc && utc < (o.ActualEndUtc ?? nowUtc.AddYears(1)));
+}
+
+public static class CycleSources
+{
+    public const string Component = "component";
+    public const string Routing = "routing";
+    public const string Machine = "machine";
 }
 
 public static class OeeMath

@@ -173,7 +173,8 @@ public sealed class MachineSimulator(
                 var left = until - clock.GetUtcNow().UtcDateTime;
                 if (wait > left) { await Wait(left, ct); break; }
                 await Wait(wait, ct);
-                var reject = r.NextDouble() < rejectRate;
+                // At GNA rejects are entered by hand against the job; the machine counts every part it makes.
+                var reject = !demo.Value.ManualRejects && r.NextDouble() < rejectRate;
                 await Publish($"{m.Prefix}/count", reject ? "good=0,reject=1" : "good=1,reject=0", ct);
                 if (clock.GetUtcNow().UtcDateTime >= warnAt)
                 {

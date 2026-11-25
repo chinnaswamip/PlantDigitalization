@@ -79,6 +79,8 @@ public sealed class ProductionCount
     public DateTime TimestampUtc { get; set; }
     public int Good { get; set; }
     public int Reject { get; set; }
+    /// <summary>Set on the row a manual rejection writes (Good = −quantity, Reject = +quantity); removed with it.</summary>
+    public long? RejectionId { get; set; }
 }
 
 public static class OrderStatuses

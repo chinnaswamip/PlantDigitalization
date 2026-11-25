@@ -109,4 +109,52 @@ public class ProductionTests
         var at = ShiftCalendar.At([c], new DateTime(2026, 11, 23, 22, 0, 0, DateTimeKind.Utc), tz); // 03:30 IST on the 24th
         Assert.Equal(new DateOnly(2026, 11, 23), at!.Date);
     }
+
+    [Fact]
+    public void The_component_cycle_time_on_the_machine_comes_before_the_routing_and_the_machine_default()
+    {
+        var order = new ProductionOrder { OrderNumber = "1", Material = "GN-3121", StandardCycleSeconds = 150, ActualStartUtc = Start };
+        var ctx = new MachineContext
+        {
+            MachineId = Id, DefaultCycleSeconds = 60, Orders = [order], PlannedStopStarts = new HashSet<DateTime>(),
+            ComponentCycles = new Dictionary<string, double> { ["GN-3121"] = 120 },
+        };
+        Assert.Equal((120d, CycleSources.Component), ctx.CycleFor(order));
+        Assert.Equal(120, ctx.CycleAt(Start.AddMinutes(5), Start.AddHours(1)));
+
+        var other = new ProductionOrder { OrderNumber = "2", Material = "GN-9999", StandardCycleSeconds = 150 };
+        Assert.Equal((150d, CycleSources.Routing), ctx.CycleFor(other));
+        Assert.Equal((60d, CycleSources.Machine), ctx.CycleFor(null));
+    }
+
+    [Fact]
+    public void Target_follows_the_component_cycle_time()
+    {
+        var order = new ProductionOrder { OrderNumber = "1", Material = "GN-3121", StandardCycleSeconds = 150, ActualStartUtc = Start };
+        MachineContext With(double cycle) => new()
+        {
+            MachineId = Id, DefaultCycleSeconds = 60, Orders = [order], PlannedStopStarts = new HashSet<DateTime>(),
+            ComponentCycles = new Dictionary<string, double> { ["GN-3121"] = cycle },
+        };
+        var segs = new List<ReportSegment> { S(0, 60, ReportSegment.Running) };
+        var none = new List<ProductionCount>();
+        var at60 = OeeMath.ForWindow(Start, Start.AddMinutes(60), Start, Start, Start.AddMinutes(60), Start.AddMinutes(60), segs, none, With(60));
+        var at120 = OeeMath.ForWindow(Start, Start.AddMinutes(60), Start, Start, Start.AddMinutes(60), Start.AddMinutes(60), segs, none, With(120));
+        Assert.Equal(60, at60.TargetParts, 3);
+        Assert.Equal(30, at120.TargetParts, 3);
+    }
+
+    [Fact]
+    public void A_manual_rejection_row_moves_parts_from_good_to_rejected_without_changing_the_total()
+    {
+        var counts = Parts(10, 1);
+        counts.Add(new ProductionCount { MachineId = Id, TimestampUtc = Start.AddMinutes(20), Good = -3, Reject = 3, RejectionId = 1 });
+        var f = OeeMath.ForWindow(Start, Start.AddMinutes(60), Start, Start, Start.AddMinutes(60), Start.AddMinutes(60),
+            [S(0, 60, ReportSegment.Running)], counts, Ctx(60));
+        Assert.Equal(7, f.Good);
+        Assert.Equal(3, f.Reject);
+        Assert.Equal(10, f.Total);
+        Assert.Equal(10, f.IdealMinutes, 3);
+        Assert.Equal(0.7, f.Quality!.Value, 3);
+    }
 }

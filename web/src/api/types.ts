@@ -272,6 +272,7 @@ export const Permissions = {
   OrdersManage: 'production.orders.manage',
   IntegrationManage: 'production.integration.manage',
   ChecksFill: 'production.checks.fill',
+  RejectsEnter: 'production.rejects.enter',
 } as const;
 
 // ---------------- Production module
@@ -302,7 +303,7 @@ export interface OeeFigures {
 export type MachineKind = 'cnc' | 'conventional';
 export interface MachineInfo { machineId: string; machineNumber: number; displayName: string; kind: MachineKind; process: string; model: string | null; signalSource: string | null; workCenter: string | null }
 export interface ShiftInfo { date: string; code: string; name: string; startUtc: string; endUtc: string; breakStartUtc: string; breakEndUtc: string }
-export interface OrderBrief { orderNumber: string; material: string; materialDescription: string; plannedQuantity: number; produced: number; standardCycleSeconds: number; actualStartUtc: string | null }
+export interface OrderBrief { orderNumber: string; material: string; materialDescription: string; plannedQuantity: number; produced: number; standardCycleSeconds: number; actualStartUtc: string | null; cycleSource: CycleSource }
 export interface LiveMachine { machine: MachineInfo; status: MachineStatus; statusSinceUtc: string | null; order: OrderBrief | null; figures: OeeFigures; untaggedStops: number }
 export interface HourPoint { startUtc: string; endUtc: string; actual: number; target: number; runMinutes: number; plannedMinutes: number }
 export interface ReasonTotal { code: string; name: string; category: string; color: string; isPlanned: boolean; minutes: number; count: number }
@@ -326,7 +327,7 @@ export interface OrderRow {
   orderNumber: string; operation: string; material: string; materialDescription: string; workCenter: string; machineId: string | null; machineName: string | null;
   plannedQuantity: number; unit: string; standardCycleSeconds: number; plannedStartUtc: string; plannedEndUtc: string; status: OrderStatus;
   actualStartUtc: string | null; actualEndUtc: string | null; produced: number; good: number; reject: number; confirmedYield: number; confirmedScrap: number; syncedUtc: string;
-  expectedMinutes: number | null; actualRunMinutes: number | null;
+  expectedMinutes: number | null; actualRunMinutes: number | null; cycleSource: CycleSource;
 }
 export interface IntegrationRun { id: number; kind: string; trigger: string; startedUtc: string; finishedUtc: string | null; status: string; items: number; message: string | null }
 export interface ConfirmationRow {
@@ -357,3 +358,20 @@ export interface CheckLogRow { entryId: number | null; machineId: string; machin
 export interface CheckReportResponse { from: string; to: string; shift: string | null; templateId: string | null; summary: CheckStatRow; open: number; templates: CheckStatRow[]; machines: CheckStatRow[]; days: CheckStatRow[]; shifts: CheckStatRow[]; failedItems: FailedItemRow[]; measurements: MeasurementRow[]; log: CheckLogRow[]; allTemplates: CheckTemplateDto[] }
 export interface TrendPoint { submittedUtc: string; machineId: string; machineName: string; value: number; ok: boolean; entryId: number }
 export interface TrendResponse { item: CheckItemDto; templateName: string; points: TrendPoint[] }
+
+// ---------------- Jobs, rejections, operators, cycle times
+
+export type CycleSource = 'component' | 'routing' | 'machine';
+export interface RejectReasonDto { code: string; name: string; category: string }
+export interface OperatorOn { name: string; userId: string | null; signedOnUtc: string }
+export interface JobOrder { orderNumber: string; material: string; description: string; made: number; rejected: number; cycleSeconds: number; cycleSource: CycleSource; running: boolean }
+export interface RejectionRow { id: number; machineId: string; machineName: string; orderNumber: string | null; material: string | null; shiftDate: string; shiftCode: string; attributedUtc: string; quantity: number; reasonCode: string; reasonName: string; category: string; disposition: 'scrap' | 'rework'; remarks: string | null; enteredBy: string; enteredUtc: string; mine: boolean }
+export interface JobMachine { machine: MachineInfo; operators: OperatorOn[]; orders: JobOrder[]; previousOrders: JobOrder[]; shift: OeeFigures; rejections: RejectionRow[] }
+export interface JobsTodayResponse { shift: ShiftInfo | null; previous: ShiftInfo | null; nowUtc: string; machines: JobMachine[]; reasons: RejectReasonDto[] }
+export interface OperatorFigures { operator: string; shifts: number; machines: string[]; figures: OeeFigures; untagged: number }
+export interface OperatorWindowRow { operator: string; machineId: string; machineName: string; shiftDate: string; shiftCode: string; fromUtc: string; toUtc: string; orders: string[]; figures: OeeFigures; untagged: number; rejected: number }
+export interface RejectTotal { key: string; label: string; sub: string | null; quantity: number; entries: number }
+export interface OperatorReportResponse { from: string; to: string; shift: string | null; operators: OperatorFigures[]; windows: OperatorWindowRow[]; total: OeeFigures; byReason: RejectTotal[]; byComponent: RejectTotal[]; byMachine: RejectTotal[]; rejections: RejectionRow[] }
+export interface ComponentRow { material: string; description: string; cycleSeconds: number; updatedUtc: string; updatedBy: string }
+export interface MachineCycles { machine: MachineInfo; defaultCycleSeconds: number; components: ComponentRow[] }
+export interface CycleTimesResponse { machines: MachineCycles[]; materials: { material: string; description: string }[] }

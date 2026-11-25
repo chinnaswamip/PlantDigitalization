@@ -169,6 +169,7 @@ app.MapMonitoringEndpoints();
 app.MapAdminEndpoints();
 app.MapProductionEndpoints();
 app.MapCheckSheetEndpoints();
+app.MapJobEndpoints();
 app.MapDemoEndpoints();
 app.MapHub<MonitoringHub>("/hubs/monitoring");
 

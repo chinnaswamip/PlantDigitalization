@@ -144,7 +144,7 @@ export function HourlyChart({ hours, tz, nowUtc }: { hours: HourPoint[]; tz: str
           return <span key={h.startUtc} className={future ? 'muted' : cumActual >= cumTarget * 0.85 ? 'good' : cumActual >= cumTarget * 0.65 ? '' : 'bad'}>{future ? num(cumTarget) : `${num(cumActual)} / ${num(cumTarget)}`}</span>;
         })}
       </div>
-      <div className="legend dark"><span className="lg lg-actual">{t('prod.actualParts', 'Good parts in the hour')}</span><span className="lg lg-target">{t('prod.targetLine', 'Target (standard cycle time from SAP)')}</span><span className="muted">{t('prod.cumulative', 'Bottom row: cumulative actual / target')}</span></div>
+      <div className="legend dark"><span className="lg lg-actual">{t('prod.actualParts', 'Good parts in the hour')}</span><span className="lg lg-target">{t('prod.targetLine', 'Target (cycle time of the component on the machine)')}</span><span className="muted">{t('prod.cumulative', 'Bottom row: cumulative actual / target')}</span></div>
     </div>
   );
 }

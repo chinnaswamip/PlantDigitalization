@@ -17,6 +17,7 @@ export function AppShell() {
     { key: 'sap', to: '/admin/sap', label: t('nav.sap', 'SAP Integration'), allowed: show('sap', Permissions.IntegrationManage) },
     { key: 'users', to: '/admin/users', label: t('nav.users'), allowed: show('users', Permissions.UsersManage) },
     { key: 'machines', to: '/admin/machines', label: t('nav.machines'), allowed: show('machines', Permissions.MachinesManage) },
+    { key: 'cycle-times', to: '/admin/cycle-times', label: t('nav.cycleTimes', 'Cycle Times'), allowed: show('cycle-times', Permissions.MachinesManage) },
     { key: 'layouts', to: '/admin/layouts', label: t('nav.layouts'), allowed: show('layouts', Permissions.LayoutsManage) },
     { key: 'organisation', to: '/admin/organisation', label: t('nav.organisation'), allowed: show('organisation', Permissions.OrganisationManage) },
     { key: 'audit', to: '/admin/audit', label: t('nav.audit'), allowed: show('audit', Permissions.AuditView) },
@@ -57,8 +58,10 @@ export function AppShell() {
         {can(Permissions.ProductionView) ? <NavLink to="/oee">{t('nav.oee', 'OEE')}</NavLink> : null}
         {can(Permissions.ProductionView) ? <NavLink to="/downtime">{t('nav.downtime', 'Downtime')}</NavLink> : null}
         {can(Permissions.ProductionView) ? <NavLink to="/orders">{t('nav.orders', 'SAP Orders')}</NavLink> : null}
+        {can(Permissions.ProductionView) ? <NavLink to="/jobs">{t('nav.jobs', 'Job Entry')}</NavLink> : null}
         {can(Permissions.ProductionView) ? <NavLink to="/checks" end>{t('nav.checks', 'Check Sheets')}</NavLink> : null}
         {can(Permissions.ProductionView) ? <NavLink to="/checks/report">{t('nav.checkReports', 'Check Reports')}</NavLink> : null}
+        {can(Permissions.ProductionView) ? <NavLink to="/operators">{t('nav.operators', 'Operators')}</NavLink> : null}
         {show('reports', Permissions.ReportsView) ? <NavLink to="/reports">{t('nav.reports')}</NavLink> : null}
         {show('health', Permissions.HealthView) ? <NavLink to="/health">{t('nav.health')}</NavLink> : null}
         {adminLinks.length > 0 ? <AdminMenu links={adminLinks} label={t('nav.admin', 'Admin')} /> : null}
