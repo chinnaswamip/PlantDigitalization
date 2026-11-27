@@ -36,7 +36,7 @@ function MachineCard({ m, materials, onChanged }: { m: MachineCycles; materials:
   return (
     <div className="panel ct-card">
       <div className="ct-hd">
-        <div><b>{m.machine.displayName}</b> <KindBadge kind={m.machine.kind} /> <span className="muted small">{m.machine.process}{m.machine.workCenter ? ` · ${t('prod.workCenter', 'SAP work centre')} ${m.machine.workCenter}` : ''}</span></div>
+        <div><b>{m.machine.displayName}</b> <KindBadge kind={m.machine.kind} /> <span className="muted small">{m.machine.process}{m.machine.workCenter ? ` · ${t('prod.workCenter', 'Work centre')} ${m.machine.workCenter}` : ''}</span></div>
         <label className="ct-default">{t('ct.default', 'Default cycle when no component is set')}
           <input type="number" min={1} step="any" value={def} onChange={(e) => setDef(e.target.value)} /> s
           {Number(def) !== m.defaultCycleSeconds ? <button type="button" className="btn sm" disabled={busy} onClick={() => void run(() => api.put(`${base}/${m.machine.machineId}/default`, { cycleSeconds: Number(def) }))}>{t('ct.save', 'Save')}</button> : null}
@@ -58,7 +58,7 @@ function MachineCard({ m, materials, onChanged }: { m: MachineCycles; materials:
                 <td className="small muted">{c.updatedBy} · {plantTime(c.updatedUtc, tz, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })}</td>
                 <td className="nowrap">
                   {changed ? <button type="button" className="btn sm primary" disabled={busy} onClick={() => void save(c.material, v)}>{t('ct.save', 'Save')}</button> : null}
-                  <button type="button" className="btn sm ghost" disabled={busy} title={t('ct.remove', 'Remove')} onClick={() => { if (window.confirm(t('ct.confirmRemove', 'Remove {{c}} from {{m}}? Its target falls back to the SAP routing time.', { c: c.material, m: m.machine.displayName }))) void run(() => api.del(`${base}/${m.machine.machineId}/${encodeURIComponent(c.material)}`)); }}>✕</button>
+                  <button type="button" className="btn sm ghost" disabled={busy} title={t('ct.remove', 'Remove')} onClick={() => { if (window.confirm(t('ct.confirmRemove', 'Remove {{c}} from {{m}}? Its target falls back to the machine default.', { c: c.material, m: m.machine.displayName }))) void run(() => api.del(`${base}/${m.machine.machineId}/${encodeURIComponent(c.material)}`)); }}>✕</button>
                 </td>
               </tr>
             );
@@ -95,7 +95,7 @@ export function CycleTimesPage() {
       <div className="panel">
         <div className="panel-hd">
           <div className="hd-title"><h2>{t('ct.title', 'Cycle times')}</h2>
-            <span className="meta">{t('ct.hint', 'The time one part of a component takes on a machine. The shift target and performance use the cycle time of the component running on the machine; without one, the SAP routing time, then the machine default.')}</span></div>
+            <span className="meta">{t('ct.hint', 'The time one part of a component takes on a machine. The shift target and performance use the cycle time of the component running on the machine; without one, the machine default.')}</span></div>
           <input type="search" placeholder={t('ct.search', 'Machine or component…')} value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
         <div className="ct-rule"><b>{t('ct.ruleTitle', 'Target for a shift')}</b> = {t('ct.rule', 'planned production time (shift − break − planned stops) ÷ cycle time of the component')}</div>

@@ -48,6 +48,20 @@ public static class JobEndpoints
             catch (InvalidOperationException ex) { return Invalid("machineId", ex.Message); }
         }).RequirePermission(Permissions.RejectsEnter);
 
+        g.MapPost("/jobs/start", async (Guid plantId, StartJobInput input, HttpContext http, PlatformDbContext platform, MachineAccessService access,
+            JobService svc, AuditService audit) =>
+        {
+            var s = await ScopeAsync(http, plantId, Permissions.RejectsEnter, platform, access);
+            if (s.Error is not null) return s.Error;
+            var machine = s.Machines!.FirstOrDefault(m => m.Id == input.MachineId);
+            if (machine is null) return Results.NotFound();
+            var outcome = await svc.StartJobAsync(s.Plant!, machine, input, http.RequestAborted);
+            if (outcome.Job is not { } job) return Invalid("material", outcome.Error ?? "Not valid.");
+            await audit.WriteAsync(http.Audit(), "production.job-started", "machine", machine.Id.ToString(), plantId,
+                new { job.OrderNumber, job.Material, job.StandardCycleSeconds, job.PlannedQuantity });
+            return Results.Ok(new { job.OrderNumber, job.Material, job.StandardCycleSeconds });
+        }).RequirePermission(Permissions.RejectsEnter);
+
         g.MapPost("/rejections", async (Guid plantId, RejectionInput input, HttpContext http, PlatformDbContext platform, MachineAccessService access,
             JobService svc, AuditService audit) =>
         {

@@ -149,7 +149,7 @@ export function EntryDrawer({ entryId, onClose }: { entryId: number; onClose: ()
               <span>{t('checks.at', 'at')} <b>{plantTime(e.submittedUtc, tz, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })}</b></span>
               <span>{t('checks.dueByShort', 'due by')} {plantTime(e.dueUtc, tz)} <StatusPill status={e.late ? 'late' : 'done'} /></span>
               <ResultBadge failed={e.failedItems} />
-              {e.orderNumber ? <span>{t('prod.order', 'SAP order')} <b className="mono">{e.orderNumber}</b></span> : null}
+              {e.orderNumber ? <span>{t('prod.order', 'Job')} <b className="mono">{e.orderNumber}</b></span> : null}
             </div>
             <table className="table compact mt">
               <thead><tr><th>{t('checks.item', 'Check')}</th><th>{t('checks.method', 'Method')}</th><th className="num">{t('checks.value', 'Value')}</th><th>{t('checks.limits', 'Limits')}</th><th>{t('checks.result', 'Result')}</th></tr></thead>

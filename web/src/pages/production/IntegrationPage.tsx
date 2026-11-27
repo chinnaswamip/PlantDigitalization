@@ -85,7 +85,7 @@ export function IntegrationPage() {
         <div className="scroll-x">
           <table className="table compact">
             <thead><tr>
-              <th>{t('prod.order', 'SAP order')}</th><th>{t('reports.machine')}</th><th>{t('prod.window', 'Shift window')}</th>
+              <th>{t('prod.order', 'Job')}</th><th>{t('reports.machine')}</th><th>{t('prod.window', 'Shift window')}</th>
               <th className="num">{t('prod.yield', 'Yield')}</th><th className="num">{t('prod.scrap', 'Scrap')}</th><th className="num">{t('prod.machineTime', 'Machine time')}</th>
               <th>{t('prod.final', 'Final')}</th><th>{t('prod.statusCol', 'Status')}</th><th>{t('prod.sapRef', 'SAP confirmation')}</th>
             </tr></thead>

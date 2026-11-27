@@ -45,19 +45,19 @@ export function MachinePanel({ machineId, onClose }: { machineId: string; onClos
               <div>
                 <h2>{d.machine.displayName} <StatusPill status={d.status} /> <small className="mono">{elapsed(d.statusSinceUtc, nowMs)}</small></h2>
                 <div className="meta">{d.machine.process} · {d.machine.model} · <KindBadge kind={d.machine.kind} /></div>
-                <div className="meta">{t('prod.signal', 'Signals')}: {d.machine.signalSource} · {t('prod.workCenter', 'SAP work centre')} <b>{d.machine.workCenter}</b></div>
+                <div className="meta">{t('prod.signal', 'Signals')}: {d.machine.signalSource} · {t('prod.workCenter', 'Work centre')} <b>{d.machine.workCenter}</b></div>
               </div>
               <button type="button" className="btn ghost" onClick={onClose}>{t('app.close')}</button>
             </div>
 
             <div className="drawer-grid">
               <div className="panel">
-                <h3>{t('prod.currentOrder', 'Current SAP order')}</h3>
+                <h3>{t('prod.currentOrder', 'Current job')}</h3>
                 {d.order ? (
                   <>
                     <div className="order-line"><b className="mono">{d.order.orderNumber}</b> · {d.order.material} · {d.order.materialDescription}</div>
                     <Progress value={d.order.produced} total={d.order.plannedQuantity} label={t('prod.goodOfPlanned', 'Good parts of the planned quantity')} />
-                    <div className="meta">{t('prod.cycle', 'Cycle time')} {d.order.standardCycleSeconds.toFixed(0)} s <span className="muted">({d.order.cycleSource === 'component' ? t('prod.src.component', 'component on this machine') : d.order.cycleSource === 'routing' ? t('prod.src.routing', 'SAP routing') : t('prod.src.machine', 'machine default')})</span> · {t('prod.startedAt', 'started')} {plantTime(d.order.actualStartUtc, tz, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })}</div>
+                    <div className="meta">{t('prod.cycle', 'Cycle time')} {d.order.standardCycleSeconds.toFixed(0)} s <span className="muted">({d.order.cycleSource === 'component' ? t('prod.src.component', 'component on this machine') : d.order.cycleSource === 'routing' ? t('prod.src.routing', 'job standard') : t('prod.src.machine', 'machine default')})</span> · {t('prod.startedAt', 'started')} {plantTime(d.order.actualStartUtc, tz, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })}</div>
                   </>
                 ) : <div className="muted">{t('prod.noOrder', 'No order running.')}</div>}
                 {d.nextOrders.length > 0 ? <div className="meta">{t('prod.next', 'Next')}: {d.nextOrders.map((o) => `${o.orderNumber} (${o.material}, ${num(o.plannedQuantity)})`).join(' · ')}</div> : null}

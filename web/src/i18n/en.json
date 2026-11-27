@@ -33,7 +33,7 @@
     "dashboard": "Dashboard",
     "oee": "OEE",
     "downtime": "Downtime",
-    "orders": "SAP Orders"
+    "orders": "Orders"
   },
   "login": {
     "title": "Sign in",
@@ -388,8 +388,8 @@
   },
   "prod": {
     "signal": "Signals",
-    "workCenter": "SAP work centre",
-    "currentOrder": "Current SAP order",
+    "workCenter": "Work centre",
+    "currentOrder": "Current job",
     "goodOfPlanned": "Good parts of the planned quantity",
     "stdCycle": "Standard cycle",
     "startedAt": "started",
@@ -454,7 +454,7 @@
     "sortDowntime": "Most downtime",
     "sortName": "Machine",
     "status": "Status",
-    "order": "SAP order",
+    "order": "Job",
     "goodVsTargetShort": "Good / target",
     "needReason": "{{n}} without reason",
     "whyLost": "Why time was lost this shift",
@@ -527,7 +527,7 @@
     "kindPost": "Confirmations plant → SAP",
     "scheduled": "Schedule",
     "oeeTitle": "OEE analysis",
-    "oeeHint": "Availability × Performance × Quality, from machine signals, part counts and SAP standard times",
+    "oeeHint": "Availability × Performance × Quality, from machine signals, part counts and component cycle times",
     "runTime": "Run time",
     "biggestLoss": "Weakest factor",
     "vsPrevious": "Arrows compare with the previous period of the same length.",
@@ -538,7 +538,7 @@
     "byShift": "OEE by shift",
     "byKind": "CNC and conventional machines",
     "byMachine": "OEE by machine",
-    "byMachineHint": "Lowest OEE first. Target uses the cycle time of the component that was running on each machine (Administration → Cycle Times), else the SAP routing time.",
+    "byMachineHint": "Lowest OEE first. Target uses the cycle time of the component that was running on each machine (Administration → Cycle Times).",
     "ordersTitle": "Production orders",
     "ordersHint": "Released in SAP S/4HANA, routed to machines by work centre; progress from live part counts.",
     "searchOrders": "Order, material, machine…",

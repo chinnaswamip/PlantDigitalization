@@ -7,6 +7,7 @@ using PlantDigitalization.Modules.MachineMonitoring.Data;
 using PlantDigitalization.Modules.MachineMonitoring.Domain;
 using PlantDigitalization.Modules.Production.Data;
 using PlantDigitalization.Modules.Production.Domain;
+using PlantDigitalization.Modules.Production.Sap;
 using PlantDigitalization.Modules.Production.Shifts;
 using PlantDigitalization.Platform.Data;
 using PlantDigitalization.Platform.Organisation;
@@ -151,6 +152,39 @@ public static class DemoJobs
 
         if (!await production.Rejections.AnyAsync(x => x.PlantId == plant.Id, ct))
             await ConvertRejectsAsync(production, plant.Id, machines, defs, history, now, log, ct);
+
+        // Without SAP, jobs are started by the operator on the floor: the SAP orders still waiting in the queue go.
+        if (!sp.GetRequiredService<IOptions<SapOptions>>().Value.Enabled)
+        {
+            var gone = await production.Orders.Where(x => x.PlantId == plant.Id && x.Status == OrderStatuses.Released).ExecuteDeleteAsync(ct);
+            if (gone > 0) log.LogWarning("Demo without SAP: {Count} queued SAP orders removed; operators start jobs on the floor", gone);
+        }
+    }
+
+    /// <summary>
+    /// A simulated operator puts the machine's next component on it: a new job, numbered as the app numbers jobs,
+    /// sized for 6 to 12 hours at that component's cycle time.
+    /// </summary>
+    internal static async Task StartNextJobAsync(ProductionDbContext db, Plant plant, Machine m, DateTime now, CancellationToken ct)
+    {
+        var comps = await db.Components.AsNoTracking().Where(c => c.MachineId == m.Id).OrderBy(c => c.Material).ToListAsync(ct);
+        if (comps.Count == 0) return;
+        var last = await db.Orders.AsNoTracking().Where(o => o.MachineId == m.Id && o.ActualStartUtc != null).OrderByDescending(o => o.ActualStartUtc).FirstOrDefaultAsync(ct);
+        var i = last is null ? 0 : (comps.FindIndex(c => c.Material == last.Material) + 1) % comps.Count;
+        var c = comps[i];
+        var prefix = $"J{TimeZoneInfo.ConvertTimeFromUtc(now, plant.ResolveTimeZone()):yyMMdd}-";
+        var taken = await db.Orders.Where(o => o.OrderNumber.StartsWith(prefix)).Select(o => o.OrderNumber).ToListAsync(ct);
+        var n = taken.Select(t => int.TryParse(t[prefix.Length..], out var k) ? k : 0).DefaultIfEmpty(0).Max() + 1;
+        var hours = 6 + (m.MachineNumber * 7 + now.DayOfYear) % 7;
+        var profile = await db.Profiles.AsNoTracking().FirstOrDefaultAsync(p => p.MachineId == m.Id, ct);
+        db.Orders.Add(new ProductionOrder
+        {
+            OrderNumber = $"{prefix}{n:000}", PlantId = plant.Id, Material = c.Material, MaterialDescription = c.Description,
+            WorkCenter = profile?.WorkCenter ?? m.DisplayName, MachineId = m.Id, PlannedQuantity = (int)Math.Round(hours * 3600 / c.CycleSeconds / 10) * 10,
+            StandardCycleSeconds = c.CycleSeconds, PlannedStartUtc = now, PlannedEndUtc = now.AddHours(hours), Status = OrderStatuses.Running,
+            ActualStartUtc = now, SyncedUtc = now,
+        });
+        await db.SaveChangesAsync(ct);
     }
 
     /// <summary>
@@ -238,6 +272,12 @@ public sealed class DemoFloorOperators(IServiceScopeFactory scopes, IOptions<Dem
         var machines = await monitoring.Machines.AsNoTracking().Where(m => m.PlantId == plant.Id).ToListAsync(ct);
         var defs = DemoPlant.Machines.ToDictionary(d => d.Name);
         var leftOpen = new HashSet<string>(demo.Value.ChecksLeftOpen ?? [], StringComparer.OrdinalIgnoreCase);
+
+        // A machine whose job is finished gets its next component (without SAP nobody else starts one).
+        if (!sp.GetRequiredService<IOptions<SapOptions>>().Value.Enabled)
+            foreach (var m in machines)
+                if (!await db.Orders.AnyAsync(o => o.MachineId == m.Id && o.Status == OrderStatuses.Running, ct))
+                    await DemoJobs.StartNextJobAsync(db, plant, m, now, ct);
 
         // Sign-on at the start of the shift.
         var signed = await db.OperatorShifts.Where(o => o.PlantId == plant.Id && o.ShiftDate == s.Date && o.ShiftCode == s.Code).Select(o => o.MachineId).ToListAsync(ct);

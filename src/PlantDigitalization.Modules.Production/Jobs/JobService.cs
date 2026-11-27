@@ -18,8 +18,13 @@ public sealed record RejectionRow(long Id, Guid MachineId, string MachineName, s
     DateTime AttributedUtc, int Quantity, string ReasonCode, string ReasonName, string Category, string Disposition, string? Remarks,
     string EnteredBy, DateTime EnteredUtc, bool Mine);
 
+/// <summary>A component the machine can run, with its cycle time (Administration → Cycle Times).</summary>
+public sealed record ComponentOption(string Material, string Description, double CycleSeconds);
+
 public sealed record JobMachine(MachineInfo Machine, List<OperatorOn> Operators, List<JobOrder> Orders, List<JobOrder> PreviousOrders,
-    OeeFigures Shift, List<RejectionRow> Rejections);
+    OeeFigures Shift, List<RejectionRow> Rejections, List<ComponentOption> Components);
+
+public sealed record StartJobInput(Guid MachineId, string Material, string? JobNumber, int? Quantity);
 
 public sealed record JobsTodayResponse(ShiftDto? Shift, ShiftDto? Previous, DateTime NowUtc, List<JobMachine> Machines, List<RejectReasonDto> Reasons);
 
@@ -80,6 +85,7 @@ public sealed class JobService(ProductionDbContext db, ProductionService product
         var names = machines.ToDictionary(m => m.Id, m => m.DisplayName);
         var profiles = await production.ProfilesAsync(ids, ct);
         var cycles = await production.ComponentCyclesAsync(ids, ct);
+        var components = (await db.Components.AsNoTracking().Where(c => ids.Contains(c.MachineId)).OrderBy(c => c.Material).ToListAsync(ct)).ToLookup(c => c.MachineId);
         var counts = (await db.Counts.AsNoTracking().Where(c => ids.Contains(c.MachineId) && c.TimestampUtc >= from && c.RejectionId == null).ToListAsync(ct)).ToLookup(c => c.MachineId);
         var orders = (await db.Orders.AsNoTracking().Where(o => o.MachineId != null && ids.Contains(o.MachineId.Value) && o.ActualStartUtc != null && o.ActualStartUtc < now
             && (o.ActualEndUtc == null || o.ActualEndUtc > from)).ToListAsync(ct)).ToLookup(o => o.MachineId!.Value);
@@ -113,7 +119,8 @@ public sealed class JobService(ProductionDbContext db, ProductionService product
             signOns[m.Id].Select(o => new OperatorOn(o.OperatorName, o.UserId, o.SignedOnUtc)).ToList(),
             OrdersIn(m, shift), prev is null ? [] : OrdersIn(m, prev),
             figures[machines.ToList().IndexOf(m)].Figures,
-            rejections.Where(r => r.MachineId == m.Id).OrderByDescending(r => r.EnteredUtc).Select(r => Row(r, names, reasons, userId)).ToList())).ToList();
+            rejections.Where(r => r.MachineId == m.Id).OrderByDescending(r => r.EnteredUtc).Select(r => Row(r, names, reasons, userId)).ToList(),
+            components[m.Id].Select(c => new ComponentOption(c.Material, c.Description, c.CycleSeconds)).ToList())).ToList();
         return new(ShiftDto.From(shift), prev is null ? null : ShiftDto.From(prev), now, rows, reasonList);
     }
 
@@ -129,6 +136,47 @@ public sealed class JobService(ProductionDbContext db, ProductionService product
         db.OperatorShifts.Add(row);
         await db.SaveChangesAsync(ct);
         return row;
+    }
+
+    public sealed record StartOutcome(ProductionOrder? Job, string? Error);
+
+    /// <summary>
+    /// The operator puts a component on the machine: the job running there ends and a new one starts with this component,
+    /// so the target follows the component's cycle time. The job number is the operator's (a job card or lot number) or made up.
+    /// </summary>
+    public async Task<StartOutcome> StartJobAsync(Plant plant, Machine machine, StartJobInput input, CancellationToken ct = default)
+    {
+        var now = clock.GetUtcNow().UtcDateTime;
+        var component = await db.Components.AsNoTracking().FirstOrDefaultAsync(c => c.MachineId == machine.Id && c.Material == input.Material, ct);
+        if (component is null) return new(null, "Set this component's cycle time for the machine first (Administration → Cycle Times).");
+        if (input.Quantity is < 0 or > 1_000_000) return new(null, "Enter a quantity from 1 to 1,000,000, or leave it empty.");
+        var number = input.JobNumber?.Trim() ?? "";
+        if (number.Length > 20) return new(null, "A job number has at most 20 characters.");
+        if (number.Length > 0 && await db.Orders.AnyAsync(o => o.OrderNumber == number, ct)) return new(null, $"Job {number} already exists; use another number or leave it empty.");
+        if (number.Length == 0)
+        {
+            var prefix = $"J{TimeZoneInfo.ConvertTimeFromUtc(now, plant.ResolveTimeZone()):yyMMdd}-";
+            var taken = await db.Orders.Where(o => o.OrderNumber.StartsWith(prefix)).Select(o => o.OrderNumber).ToListAsync(ct);
+            var next = taken.Select(t => int.TryParse(t[prefix.Length..], out var n) ? n : 0).DefaultIfEmpty(0).Max() + 1;
+            number = $"{prefix}{next:000}";
+        }
+
+        var profile = await db.Profiles.AsNoTracking().FirstOrDefaultAsync(p => p.MachineId == machine.Id, ct);
+        foreach (var running in await db.Orders.Where(o => o.MachineId == machine.Id && o.Status == OrderStatuses.Running).ToListAsync(ct))
+        {
+            running.Status = OrderStatuses.Completed;
+            running.ActualEndUtc = now;
+        }
+        var job = new ProductionOrder
+        {
+            OrderNumber = number, PlantId = plant.Id, Material = component.Material, MaterialDescription = component.Description,
+            WorkCenter = profile?.WorkCenter ?? machine.DisplayName, MachineId = machine.Id, PlannedQuantity = input.Quantity ?? 0,
+            StandardCycleSeconds = component.CycleSeconds, PlannedStartUtc = now, PlannedEndUtc = now, Status = OrderStatuses.Running,
+            ActualStartUtc = now, SyncedUtc = now,
+        };
+        db.Orders.Add(job);
+        await db.SaveChangesAsync(ct);
+        return new(job, null);
     }
 
     public sealed record RejectOutcome(RejectionEntry? Entry, string? Error);

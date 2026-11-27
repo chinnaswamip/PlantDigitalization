@@ -61,11 +61,9 @@ export function DowntimePage() {
         <PeriodFilter p={p} />
         {error ? <div className="alert error">{error}</div> : null}
         {r ? (
-          <div className="kpi-row">
+          <div className="kpi-row two">
             <div className="kpi c-stop"><div className="l">{t('prod.stoppedTime', 'Stopped time')}</div><div className="v">{(r.stoppedMinutes / 60).toFixed(1)} h</div><div className="s">{t('prod.stopsCount', '{{n}} stops', { n: r.stops.length })}</div></div>
             <div className="kpi c-warn"><div className="l">{t('prod.withoutReason', 'Without a reason')}</div><div className="v">{r.untagged}</div><div className="s">{t('prod.withoutReasonHint', 'stops of {{n}} min or more', { n: threshold })}</div></div>
-            <div className="kpi"><div className="l">{t('prod.idleTime', 'Idle (no lamp lit)')}</div><div className="v">{(r.idleMinutes / 60).toFixed(1)} h</div><div className="s">{t('prod.idleHint', 'machine on, not running')}</div></div>
-            <div className="kpi"><div className="l">{t('prod.offlineTime', 'Not reporting')}</div><div className="v">{(r.offlineMinutes / 60).toFixed(1)} h</div><div className="s">{t('prod.offlineHint', 'network or power to the panel')}</div></div>
           </div>
         ) : null}
       </div>
@@ -105,7 +103,7 @@ export function DowntimePage() {
               <table className="table compact">
                 <thead><tr>
                   <th>{t('reports.machine')}</th><th>{t('prod.shift', 'Shift')}</th><th>{t('reports.stoppedAt')}</th><th>{t('reports.restartedAt')}</th>
-                  <th className="num">{t('prod.length', 'Length')}</th><th>{t('prod.reason', 'Reason')}</th><th>{t('prod.order', 'SAP order')}</th><th>{t('prod.by', 'By')}</th>
+                  <th className="num">{t('prod.length', 'Length')}</th><th>{t('prod.reason', 'Reason')}</th><th>{t('prod.order', 'Job')}</th><th>{t('prod.by', 'By')}</th>
                 </tr></thead>
                 <tbody>
                   {stops.slice(0, limit).map((s) => (

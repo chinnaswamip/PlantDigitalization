@@ -5,7 +5,7 @@ import { api } from '../../api/client';
 import type { LiveMachine, LiveResponse } from '../../api/types';
 import { useSession } from '../../auth/Session';
 import { MachinePanel } from '../../components/MachinePanel';
-import { Apq, Gauge, HourlyChart, KindBadge, Progress, ReasonPareto, num, oeeBand, pct } from '../../components/production';
+import { Gauge, HourlyChart, KindBadge, Progress, ReasonPareto, num, oeeBand, pct } from '../../components/production';
 import { StatusPill } from '../../components/TowerTile';
 import { duration, elapsed, plantTime } from '../../util/format';
 
@@ -100,8 +100,8 @@ export function DashboardPage() {
           <div className="scroll-x">
             <table className="table machine-table">
               <thead><tr>
-                <th>{t('reports.machine')}</th><th>{t('prod.status', 'Status')}</th><th>{t('prod.order', 'SAP order')}</th>
-                <th>{t('prod.goodVsTargetShort', 'Good / target')}</th><th>OEE</th><th>A · P · Q</th>
+                <th>{t('reports.machine')}</th><th>{t('prod.status', 'Status')}</th><th>{t('prod.order', 'Job')}</th>
+                <th>{t('prod.goodVsTargetShort', 'Good / target')}</th><th>OEE</th>
               </tr></thead>
               <tbody>
                 {rows.map((m) => (
@@ -111,7 +111,6 @@ export function DashboardPage() {
                     <td>{m.order ? <><span className="mono">{m.order.orderNumber}</span><div className="sub">{m.order.material} · {num(m.order.produced)}/{num(m.order.plannedQuantity)}</div></> : '—'}</td>
                     <td><Progress value={m.figures.good} total={Math.max(1, m.figures.targetParts)} /></td>
                     <td><span className={`oee-pill ${oeeBand(m.figures.oee)}`}>{pct(m.figures.oee, 0)}</span>{m.untaggedStops > 0 ? <div className="sub warn-text">{t('prod.needReason', '{{n}} without reason', { n: m.untaggedStops })}</div> : null}</td>
-                    <td><Apq f={m.figures} compact /></td>
                   </tr>
                 ))}
               </tbody>

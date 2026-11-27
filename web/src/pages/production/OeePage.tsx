@@ -1,18 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, ApiError } from '../../api/client';
-import type { FiguresRow, OeeFigures, OeeResponse } from '../../api/types';
+import type { FiguresRow, OeeResponse } from '../../api/types';
 import { useSession } from '../../auth/Session';
-import { Apq, Gauge, KindBadge, ReasonPareto, Waterfall, num, oeeBand, pct } from '../../components/production';
+import { Gauge, KindBadge, num, oeeBand, pct } from '../../components/production';
 import { duration } from '../../util/format';
 import { PeriodFilter, usePeriod } from './PeriodFilter';
-
-function Delta({ now, before }: { now: number | null; before: number | null }) {
-  if (now === null || before === null) return <div className="delta flat">&nbsp;</div>;
-  const d = (now - before) * 100;
-  if (Math.abs(d) < 0.05) return <div className="delta flat">= 0.0 pts</div>;
-  return <div className={`delta ${d > 0 ? 'good' : 'bad'}`}>{d > 0 ? '▲' : '▼'} {Math.abs(d).toFixed(1)} pts</div>;
-}
 
 /** OEE bars for a set of rows (days, shifts, machine types), with the factor that is weakest highlighted. */
 function OeeBars({ rows, labelWidth = 110 }: { rows: FiguresRow[]; labelWidth?: number }) {
@@ -27,12 +20,6 @@ function OeeBars({ rows, labelWidth = 110 }: { rows: FiguresRow[]; labelWidth?: 
       ))}
     </div>
   );
-}
-
-function weakest(f: OeeFigures, t: (k: string, d: string) => string): string {
-  const list: [string, number | null][] = [[t('prod.availability', 'Availability'), f.availability], [t('prod.performance', 'Performance'), f.performance], [t('prod.quality', 'Quality'), f.quality]];
-  const w = list.filter((x) => x[1] !== null).sort((a, b) => (a[1] as number) - (b[1] as number))[0];
-  return w ? w[0] : '—';
 }
 
 export function OeePage() {
@@ -70,10 +57,10 @@ export function OeePage() {
         {s && r ? (
           <div className="oee-head">
             <div className="gauges">
-              <div><Gauge value={s.oee} label="OEE" size={150} /><Delta now={s.oee} before={r.previous.oee} /></div>
-              <div><Gauge value={s.availability} label={t('prod.availability', 'Availability')} /><Delta now={s.availability} before={r.previous.availability} /></div>
-              <div><Gauge value={s.performance} label={t('prod.performance', 'Performance')} /><Delta now={s.performance} before={r.previous.performance} /></div>
-              <div><Gauge value={s.quality} label={t('prod.quality', 'Quality')} /><Delta now={s.quality} before={r.previous.quality} /></div>
+              <div><Gauge value={s.oee} label="OEE" size={150} /></div>
+              <div><Gauge value={s.availability} label={t('prod.availability', 'Availability')} /><div className="sub center">{t('prod.aPlain', 'was it running?')}</div></div>
+              <div><Gauge value={s.performance} label={t('prod.performance', 'Performance')} /><div className="sub center">{t('prod.pPlain', 'at full speed?')}</div></div>
+              <div><Gauge value={s.quality} label={t('prod.quality', 'Quality')} /><div className="sub center">{t('prod.qPlain', 'were the parts good?')}</div></div>
             </div>
             <div className="oee-facts">
               <div><span>{t('prod.goodParts', 'Good')}</span><b>{num(s.good)}</b></div>
@@ -81,20 +68,15 @@ export function OeePage() {
               <div><span>{t('prod.target', 'Target')}</span><b>{num(s.targetParts)}</b></div>
               <div><span>{t('prod.runTime', 'Run time')}</span><b>{(s.runMinutes / 60).toFixed(0)} h</b></div>
               <div><span>{t('prod.downtime', 'Downtime')}</span><b>{(s.downtimeMinutes / 60).toFixed(0)} h</b></div>
-              <div><span>{t('prod.biggestLoss', 'Weakest factor')}</span><b>{weakest(s, t)}</b></div>
+              <div><span>{t('prod.vsTarget', 'Good vs target')}</span><b>{s.targetParts > 0 ? `${Math.round((s.good / s.targetParts) * 100)}%` : '—'}</b></div>
             </div>
           </div>
         ) : null}
-        {r ? <div className="kpi-foot"><span>{t('prod.vsPrevious', 'Arrows compare with the previous period of the same length.')}</span><span>{t('prod.worldClass', 'World-class OEE is 85% (A 90% · P 95% · Q 99.9%).')}</span></div> : null}
+        {r ? <div className="kpi-foot"><span>{t('prod.oeeRule', 'OEE = Availability × Performance × Quality. Target = planned time ÷ cycle time of the component.')}</span><span>{t('prod.worldClass', 'World-class OEE is 85% (A 90% · P 95% · Q 99.9%).')}</span></div> : null}
       </div>
 
       {r && s ? (
         <>
-          <div className="grid-2">
-            <div className="panel"><h3>{t('prod.lossesTitle', 'Where planned time goes')}</h3><div className="meta">{t('prod.lossesHint', 'The six big losses grouped into OEE\'s three factors, in machine-hours.')}</div><Waterfall f={s} /></div>
-            <div className="panel"><h3>{t('prod.reasonsTitle', 'Downtime by reason')}</h3><div className="meta">{t('prod.reasonsHint', 'Longest first; the red percentages make up 80% of the loss.')}</div><ReasonPareto reasons={r.reasons} limit={9} /></div>
-          </div>
-
           <div className="grid-2">
             <div className="panel"><h3>{t('prod.byDay', 'OEE by day')}</h3><OeeBars rows={r.days} labelWidth={70} /></div>
             <div className="panel">
@@ -105,26 +87,25 @@ export function OeePage() {
 
           <div className="panel">
             <h3>{t('prod.byMachine', 'OEE by machine')}</h3>
-            <div className="meta">{t('prod.byMachineHint', 'Lowest OEE first. Target uses the standard cycle time of the SAP routing for the order that was running.')}</div>
+            <div className="meta">{t('prod.byMachineHint', 'Lowest OEE first. Target uses the cycle time of the component that was running on each machine.')}</div>
             <div className="scroll-x">
               <table className="table">
                 <thead><tr>
-                  <th>{t('reports.machine')}</th><th>OEE</th><th>A · P · Q</th>
-                  <th className="num">{t('prod.goodParts', 'Good')}</th><th className="num">{t('prod.rejects', 'Rejects')}</th><th className="num">{t('prod.target', 'Target')}</th>
-                  <th className="num">{t('prod.runTime', 'Run time')}</th><th className="num">{t('prod.downtime', 'Downtime')}</th><th className="num">{t('prod.plannedStops', 'Planned stops')}</th>
+                  <th>{t('reports.machine')}</th><th>OEE</th>
+                  <th className="num">{t('prod.goodParts', 'Good')}</th><th className="num">{t('prod.target', 'Target')}</th><th className="num">{t('prod.vsTarget', 'Good vs target')}</th><th className="num">{t('prod.rejects', 'Rejects')}</th>
+                  <th className="num">{t('prod.runTime', 'Run time')}</th><th className="num">{t('prod.downtime', 'Downtime')}</th>
                 </tr></thead>
                 <tbody>
                   {machines.map((m) => (
                     <tr key={m.machine.machineId}>
                       <td><b>{m.machine.displayName}</b> <KindBadge kind={m.machine.kind} /><div className="sub">{m.machine.process} · {m.machine.workCenter}</div></td>
                       <td><span className={`oee-pill ${oeeBand(m.figures.oee)}`}>{pct(m.figures.oee)}</span></td>
-                      <td style={{ minWidth: 200 }}><Apq f={m.figures} compact /></td>
                       <td className="num">{num(m.figures.good)}</td>
-                      <td className="num">{num(m.figures.reject)}</td>
                       <td className="num">{num(m.figures.targetParts)}</td>
+                      <td className="num">{m.figures.targetParts > 0 ? `${Math.round((m.figures.good / m.figures.targetParts) * 100)}%` : '—'}</td>
+                      <td className="num">{num(m.figures.reject)}</td>
                       <td className="num">{duration(m.figures.runMinutes)}</td>
                       <td className="num">{duration(m.figures.downtimeMinutes)}</td>
-                      <td className="num">{duration(m.figures.plannedStopMinutes)}</td>
                     </tr>
                   ))}
                 </tbody>

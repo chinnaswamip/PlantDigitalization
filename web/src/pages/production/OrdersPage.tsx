@@ -55,7 +55,7 @@ export function OrdersPage() {
           <div className="scroll-x">
             <table className="table">
               <thead><tr>
-                <th>{t('prod.order', 'SAP order')}</th><th>{t('prod.material', 'Material')}</th><th>{t('prod.workCenterShort', 'Work centre')}</th><th>{t('reports.machine')}</th>
+                <th>{t('prod.order', 'Job')}</th><th>{t('prod.material', 'Material')}</th><th>{t('prod.workCenterShort', 'Work centre')}</th><th>{t('reports.machine')}</th>
                 <th>{t('prod.goodOfPlanned', 'Good parts of the planned quantity')}</th><th className="num">{t('prod.rejects', 'Rejects')}</th>
                 <th>{t('prod.plannedWindow', 'Planned')}</th><th>{t('prod.actualWindow', 'Actual')}</th><th className="num">{t('prod.rateVsStd', 'Rate vs standard')}</th>
                 <th className="num">{t('prod.confirmedInSap', 'Confirmed in SAP')}</th>{can(Permissions.OrdersManage) && status !== 'completed' ? <th /> : null}

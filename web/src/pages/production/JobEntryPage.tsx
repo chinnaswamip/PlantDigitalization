@@ -8,7 +8,59 @@ import { KindBadge } from '../../components/production';
 import { plantTime } from '../../util/format';
 
 export function cycleSourceText(s: CycleSource, t: (k: string, d: string) => string) {
-  return s === 'component' ? t('prod.src.component', 'component on this machine') : s === 'routing' ? t('prod.src.routing', 'SAP routing') : t('prod.src.machine', 'machine default');
+  return s === 'component' ? t('prod.src.component', 'component on this machine') : s === 'routing' ? t('prod.src.routing', 'job standard') : t('prod.src.machine', 'machine default');
+}
+
+/** Change component: the operator says what the machine runs now; the target follows that component's cycle time. */
+function ComponentDrawer({ m, onClose, onSaved }: { m: JobMachine; onClose: () => void; onSaved: (text: string) => void }) {
+  const { t } = useTranslation();
+  const { plant } = useSession();
+  const running = m.orders.find((o) => o.running);
+  const [material, setMaterial] = useState(m.components.find((c) => c.material !== running?.material)?.material ?? m.components[0]?.material ?? '');
+  const [job, setJob] = useState('');
+  const [qty, setQty] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const submit = async () => {
+    if (!plant) return;
+    setSaving(true); setError(null);
+    try {
+      const r = await api.post<{ orderNumber: string }>(`api/production/plants/${plant.id}/jobs/start`, { machineId: m.machine.machineId, material, jobNumber: job || null, quantity: qty ? Number(qty) : null });
+      onSaved(t('jobs.started', '{{m}} now runs {{c}} (job {{j}}).', { m: m.machine.displayName, c: material, j: r.orderNumber }));
+    } catch (e) { setError(e instanceof ApiError ? Object.values(e.errors)[0]?.[0] ?? e.message : t('app.error')); }
+    finally { setSaving(false); }
+  };
+  return (
+    <div className="drawer-back" onClick={onClose}>
+      <div className="drawer cs-form" onClick={(e) => e.stopPropagation()}>
+        <div className="drawer-hd">
+          <div><h2>{t('jobs.changeTitle', 'Change component')}</h2><div className="meta"><b>{m.machine.displayName}</b> <KindBadge kind={m.machine.kind} /> · {m.machine.process}{running ? ` · ${t('jobs.nowRuns', 'now runs')} ${running.material}` : ''}</div></div>
+          <button type="button" className="btn ghost" onClick={onClose}>{t('checks.close', 'Close')}</button>
+        </div>
+        <div className="panel jb-form">
+          <div className="field"><small>{t('jobs.component', 'Component')}</small>
+            {m.components.length === 0 ? <div className="alert error">{t('jobs.noComponents', 'No components with a cycle time for this machine. Add them in Administration → Cycle Times.')}</div> : null}
+            <div className="jb-comps">
+              {m.components.map((c) => (
+                <button type="button" key={c.material} className={`jb-comp${material === c.material ? ' sel' : ''}`} onClick={() => setMaterial(c.material)}>
+                  <b>{c.material}</b><span>{c.description}</span><small>{t('jobs.cycleIs', 'cycle {{s}} s', { s: Math.round(c.cycleSeconds) })} · {Math.floor(3600 / c.cycleSeconds)} {t('jobs.perHour', 'per hour')}</small>
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="jb-row">
+            <label className="field"><small>{t('jobs.jobNo', 'Job / lot number (optional)')}</small><input value={job} maxLength={20} onChange={(e) => setJob(e.target.value)} placeholder={t('jobs.auto', 'made up if empty')} /></label>
+            <label className="field"><small>{t('jobs.plannedQty', 'Quantity (optional)')}</small><input type="number" min={1} value={qty} onChange={(e) => setQty(e.target.value)} /></label>
+          </div>
+          {error ? <div className="alert error">{error}</div> : null}
+          <div className="cs-submit">
+            <span className="meta">{t('jobs.changeEffect', 'From now on, the target on this machine is counted with this component\'s cycle time.')}</span>
+            <button type="button" className="btn primary" disabled={saving || !material} onClick={() => void submit()}>{t('jobs.start', 'Start this component')}</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 /** The rejection form: job, quantity, reason and what happens to the parts. */
@@ -61,7 +113,7 @@ function RejectDrawer({ m, r, onClose, onSaved }: { m: JobMachine; r: JobsTodayR
               {r.previous ? <button type="button" className={`chip${previous ? ' active' : ''}`} onClick={() => pickShift(true)}>{t('jobs.prevShift', 'Previous shift')} ({r.previous.code}, {plantTime(r.previous.startUtc, plant?.timeZone ?? 'UTC', { day: '2-digit', month: 'short' })})</button> : null}
             </div>
           </div>
-          <label className="field"><small>{t('jobs.job', 'Job (SAP order)')}</small>
+          <label className="field"><small>{t('jobs.job', 'Job')}</small>
             <select value={order} onChange={(e) => setOrder(e.target.value)}>
               {orders.length === 0 ? <option value="">{t('jobs.noJobs', 'No job ran in this shift')}</option> : null}
               {orders.map((o) => <option key={o.orderNumber} value={o.orderNumber}>{o.orderNumber} · {o.material} {o.description}{o.running ? ` · ${t('jobs.running', 'running')}` : ''}</option>)}
@@ -90,7 +142,7 @@ function RejectDrawer({ m, r, onClose, onSaved }: { m: JobMachine; r: JobsTodayR
           <label className="field"><small>{t('checks.remarks', 'Remarks / action taken')}</small><textarea rows={2} maxLength={300} value={remarks} onChange={(e) => setRemarks(e.target.value)} /></label>
           {error ? <div className="alert error">{error}</div> : null}
           <div className="cs-submit">
-            <span className="meta">{t('jobs.effect', 'Moves the parts from good to rejected: quality, OEE and the SAP scrap confirmation include them.')}</span>
+            <span className="meta">{t('jobs.effect', 'Moves the parts from good to rejected: quality and OEE include them.')}</span>
             <button type="button" className="btn primary" disabled={saving || !(Number(qty) > 0) || !reason} onClick={() => void submit()}>{t('jobs.submit', 'Record rejection')}</button>
           </div>
         </div>
@@ -106,6 +158,7 @@ export function JobEntryPage() {
   const tz = plant?.timeZone ?? 'UTC';
   const [r, setR] = useState<JobsTodayResponse | null>(null);
   const [entering, setEntering] = useState<JobMachine | null>(null);
+  const [changing, setChanging] = useState<JobMachine | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [q, setQ] = useState('');
   const canEnter = can(Permissions.RejectsEnter);
@@ -168,7 +221,12 @@ export function JobEntryPage() {
                   </div>
                 ))}
               </div>
-              {canEnter ? <button type="button" className="btn primary" onClick={() => { setNotice(null); setEntering(m); }}>{t('jobs.enter', 'Enter rejected parts')}</button> : null}
+              {canEnter ? (
+                <div className="jb-actions">
+                  <button type="button" className="btn" onClick={() => { setNotice(null); setChanging(m); }}>{t('jobs.change', 'Change component')}</button>
+                  <button type="button" className="btn primary" onClick={() => { setNotice(null); setEntering(m); }}>{t('jobs.enter', 'Enter rejected parts')}</button>
+                </div>
+              ) : null}
               {thisShift.length > 0 ? (
                 <table className="table compact">
                   <tbody>
@@ -188,6 +246,7 @@ export function JobEntryPage() {
         })}
       </div>
 
+      {changing ? <ComponentDrawer m={changing} onClose={() => setChanging(null)} onSaved={(text) => { setNotice(text); setChanging(null); void load(); }} /> : null}
       {entering && r ? <RejectDrawer m={entering} r={r} onClose={() => setEntering(null)} onSaved={(text) => { setNotice(text); setEntering(null); void load(); }} /> : null}
     </div>
   );

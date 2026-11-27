@@ -366,7 +366,8 @@ export interface RejectReasonDto { code: string; name: string; category: string 
 export interface OperatorOn { name: string; userId: string | null; signedOnUtc: string }
 export interface JobOrder { orderNumber: string; material: string; description: string; made: number; rejected: number; cycleSeconds: number; cycleSource: CycleSource; running: boolean }
 export interface RejectionRow { id: number; machineId: string; machineName: string; orderNumber: string | null; material: string | null; shiftDate: string; shiftCode: string; attributedUtc: string; quantity: number; reasonCode: string; reasonName: string; category: string; disposition: 'scrap' | 'rework'; remarks: string | null; enteredBy: string; enteredUtc: string; mine: boolean }
-export interface JobMachine { machine: MachineInfo; operators: OperatorOn[]; orders: JobOrder[]; previousOrders: JobOrder[]; shift: OeeFigures; rejections: RejectionRow[] }
+export interface ComponentOption { material: string; description: string; cycleSeconds: number }
+export interface JobMachine { machine: MachineInfo; operators: OperatorOn[]; orders: JobOrder[]; previousOrders: JobOrder[]; shift: OeeFigures; rejections: RejectionRow[]; components: ComponentOption[] }
 export interface JobsTodayResponse { shift: ShiftInfo | null; previous: ShiftInfo | null; nowUtc: string; machines: JobMachine[]; reasons: RejectReasonDto[] }
 export interface OperatorFigures { operator: string; shifts: number; machines: string[]; figures: OeeFigures; untagged: number }
 export interface OperatorWindowRow { operator: string; machineId: string; machineName: string; shiftDate: string; shiftCode: string; fromUtc: string; toUtc: string; orders: string[]; figures: OeeFigures; untagged: number; rejected: number }

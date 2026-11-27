@@ -64,13 +64,12 @@ export function OperatorReportPage() {
         <PeriodFilter p={p} />
         {error ? <div className="alert error">{error}</div> : null}
         {r && total ? (
-          <div className="kpi-row six mt">
+          <div className="kpi-row five mt">
             <div className="kpi"><div className="l">{t('op.kOperators', 'Operators')}</div><div className="v">{r.operators.filter((o) => !o.operator.startsWith('(')).length}</div><div className="s">{t('op.kShifts', '{{n}} machine-shifts', { n: r.windows.length })}</div></div>
             <div className="kpi c-run"><div className="l">{t('op.kGood', 'Good parts')}</div><div className="v">{r.total.good.toLocaleString('en-IN')}</div><div className="s">{t('op.kTarget', 'target {{n}}', { n: Math.round(r.total.targetParts).toLocaleString('en-IN') })}</div></div>
             <div className={`kpi ${(total.vsTarget ?? 0) >= 0.85 ? 'c-run' : 'c-warn'}`}><div className="l">{t('op.kVsTarget', 'Good vs target')}</div><div className="v">{pct(total.vsTarget)}</div><div className="s">{t('op.kVsHint', 'target from component cycle times')}</div></div>
             <div className="kpi c-stop"><div className="l">{t('op.kRejected', 'Rejected parts')}</div><div className="v">{r.total.reject.toLocaleString('en-IN')}</div><div className="s">{pct(total.rejPct)} {t('op.kOfMade', 'of parts made')}</div></div>
-            <div className="kpi"><div className="l">OEE</div><div className="v">{pct(total.oee)}</div><div className="s">A {pct(total.a)} · P {pct(total.p)} · Q {pct(total.q)}</div></div>
-            <div className="kpi c-warn"><div className="l">{t('op.kUntagged', 'Stops without a reason')}</div><div className="v">{r.operators.reduce((a, o) => a + o.untagged, 0)}</div><div className="s">{t('op.kUntaggedHint', '2 min or longer')}</div></div>
+            <div className="kpi"><div className="l">OEE</div><div className="v">{pct(total.oee)}</div><div className="s">{t('op.kOee', 'all operators together')}</div></div>
           </div>
         ) : null}
       </div>
@@ -84,9 +83,8 @@ export function OperatorReportPage() {
               <table className="table compact mt">
                 <thead><tr>
                   <th>{t('op.operator', 'Operator')}</th><th className="num">{t('op.shifts', 'Shifts')}</th><th>{t('op.machines', 'Machines')}</th>
-                  <th className="num">{t('op.run', 'Run h')}</th><th className="num">{t('op.good', 'Good')}</th><th className="num">{t('op.target', 'Target')}</th><th>{t('op.vsTarget', 'Good vs target')}</th>
-                  <th className="num">{t('op.rejected', 'Rejected')}</th><th className="num">{t('op.rejPct', 'Reject %')}</th>
-                  <th className="num">A</th><th className="num">P</th><th className="num">Q</th><th className="num">OEE</th><th className="num">{t('op.downtime', 'Downtime')}</th><th className="num">{t('op.untagged', 'No reason')}</th>
+                  <th className="num">{t('op.good', 'Good')}</th><th className="num">{t('op.target', 'Target')}</th><th>{t('op.vsTarget', 'Good vs target')}</th>
+                  <th className="num">{t('op.rejected', 'Rejected')}</th><th className="num">{t('op.rejPct', 'Reject %')}</th><th className="num">OEE</th>
                 </tr></thead>
                 <tbody>
                   {r.operators.map((o) => {
@@ -94,13 +92,10 @@ export function OperatorReportPage() {
                     return (
                       <tr key={o.operator} className={`clickable${who === o.operator ? ' cs-sel' : ''}${o.operator.startsWith('(') ? ' muted' : ''}`} onClick={() => setWho(who === o.operator ? '' : o.operator)}>
                         <td><b>{o.operator}</b></td><td className="num">{o.shifts}</td><td className="small">{o.machines.join(', ')}</td>
-                        <td className="num">{(o.figures.runMinutes / 60).toFixed(1)}</td><td className="num">{o.figures.good.toLocaleString('en-IN')}</td><td className="num">{Math.round(o.figures.targetParts).toLocaleString('en-IN')}</td>
+                        <td className="num">{o.figures.good.toLocaleString('en-IN')}</td><td className="num">{Math.round(o.figures.targetParts).toLocaleString('en-IN')}</td>
                         <td style={{ minWidth: 130 }}><span className="cs-bar"><i className="b-on" style={{ width: `${Math.min(100, (x.vsTarget ?? 0) * 100)}%`, background: (x.vsTarget ?? 0) >= 0.85 ? '#16A34A' : (x.vsTarget ?? 0) >= 0.7 ? '#F59E0B' : '#DC2626' }} /></span><span className={`small cs-pct ${band(x.vsTarget, 0.85, 0.7)}`}>{pct(x.vsTarget)}</span></td>
                         <td className={`num${o.figures.reject ? ' bad-text' : ''}`}>{o.figures.reject}</td><td className="num">{pct(x.rejPct)}</td>
-                        <td className="num">{pct(x.a)}</td><td className="num">{pct(x.p)}</td><td className="num">{pct(x.q)}</td>
                         <td className={`num cs-pct ${band(x.oee, 0.75, 0.6)}`}>{pct(x.oee)}</td>
-                        <td className="num">{(Math.max(0, o.figures.plannedMinutes - o.figures.runMinutes) / 60).toFixed(1)} h</td>
-                        <td className={`num${o.untagged ? ' warn-text' : ''}`}>{o.untagged}</td>
                       </tr>
                     );
                   })}
@@ -112,8 +107,7 @@ export function OperatorReportPage() {
           <div className="grid-2">
             <div className="panel"><h3>{t('op.byReason', 'Rejected parts by reason')}</h3><Bars rows={r.byReason} unit={t('op.entries', 'entries')} /></div>
             <div className="panel">
-              <h3>{t('op.byComponent', 'By component')}</h3><Bars rows={r.byComponent} unit={t('op.entries', 'entries')} />
-              <h3 className="mt">{t('op.byMachine', 'By machine')}</h3><Bars rows={r.byMachine} unit={t('op.entries', 'entries')} />
+              <h3>{t('op.byComponent', 'Rejected parts by component')}</h3><Bars rows={r.byComponent} unit={t('op.entries', 'entries')} />
             </div>
           </div>
 
