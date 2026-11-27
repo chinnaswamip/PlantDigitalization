@@ -706,3 +706,7 @@ tr.cs-sel td { background: #EFF6FF; }
   .cs-item { flex-direction: column; align-items: stretch; }
   .cs-ok .btn { flex: 1; }
 }
+
+.oee-formulas td { vertical-align: top; }
+.oee-formulas tr.strong td { background: var(--brand-soft); }
+.oee-formulas tr.strong td b { font-size: 15px; }

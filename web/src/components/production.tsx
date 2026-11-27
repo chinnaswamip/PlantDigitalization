@@ -9,6 +9,8 @@ import { duration, plantTime } from '../util/format';
 /** "61.0%", or a dash when there is nothing to measure. */
 export const pct = (v: number | null | undefined, digits = 1) => (v === null || v === undefined ? '—' : `${(v * 100).toFixed(digits)}%`);
 export const num = (v: number) => Math.round(v).toLocaleString('en-IN');
+/** A percentage as the dials show it: one decimal, or none from 99.5% ("100%"). */
+export const gaugePct = (v: number | null | undefined) => pct(v, v !== null && v !== undefined && v >= 0.995 ? 0 : 1);
 
 /** OEE bands as a gear shop reads them: 85% is world class, below 45% needs attention now. */
 export function oeeBand(v: number | null | undefined): string {
@@ -46,7 +48,7 @@ export function Gauge({ value, label, size = 120, sub }: { value: number | null;
       <svg viewBox="0 0 100 100" width={size} height={size} role="img" aria-label={`${label} ${pct(value)}`}>
         <circle cx="50" cy="50" r={r} className="g-track" />
         <circle cx="50" cy="50" r={r} className="g-val" strokeDasharray={`${v * c} ${c}`} transform="rotate(-90 50 50)" />
-        <text x="50" y="53" textAnchor="middle" className="g-num">{pct(value, value !== null && value >= 0.995 ? 0 : 1)}</text>
+        <text x="50" y="53" textAnchor="middle" className="g-num">{gaugePct(value)}</text>
       </svg>
       <b>{label}</b>
       {sub ? <small>{sub}</small> : null}

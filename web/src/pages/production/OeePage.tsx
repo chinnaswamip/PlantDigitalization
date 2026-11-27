@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, ApiError } from '../../api/client';
-import type { FiguresRow, OeeResponse } from '../../api/types';
+import type { FiguresRow, OeeFigures, OeeResponse } from '../../api/types';
 import { useSession } from '../../auth/Session';
-import { Gauge, KindBadge, num, oeeBand, pct } from '../../components/production';
+import { Gauge, KindBadge, gaugePct, num, oeeBand, pct } from '../../components/production';
 import { duration } from '../../util/format';
 import { PeriodFilter, usePeriod } from './PeriodFilter';
 
@@ -18,6 +18,80 @@ function OeeBars({ rows, labelWidth = 110 }: { rows: FiguresRow[]; labelWidth?: 
           <b>{pct(r.figures.oee)}</b>
         </div>
       ))}
+    </div>
+  );
+}
+
+const h = (minutes: number) => `${(minutes / 60).toLocaleString('en-IN', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} h`;
+
+/**
+ * The formulas, filled in with this period's own figures. Every result is the value the dials above show
+ * (same figures, same rounding), so a customer can follow each number to where it comes from.
+ */
+function OeeFormulas({ f }: { f: OeeFigures }) {
+  const { t } = useTranslation();
+  const capped = (v: number) => v > 1;
+  const rawA = f.plannedMinutes > 0 ? f.runMinutes / f.plannedMinutes : null;
+  const rawP = f.runMinutes > 0 ? f.idealMinutes / f.runMinutes : null;
+  const rows = [
+    {
+      name: t('prod.fPlanned', 'Planned production time'),
+      rule: t('prod.fPlannedRule', 'Shift time − planned breaks − planned stops (preventive maintenance, no plan, meetings)'),
+      calc: `${h(f.elapsedMinutes)} − ${h(f.breakMinutes)} − ${h(f.plannedStopMinutes)}`,
+      result: h(f.plannedMinutes),
+    },
+    {
+      name: t('prod.availability', 'Availability'),
+      rule: t('prod.fARule', 'Run time ÷ Planned production time'),
+      calc: `${h(f.runMinutes)} ÷ ${h(f.plannedMinutes)}`,
+      result: gaugePct(f.availability),
+      note: rawA !== null && capped(rawA) ? t('prod.fCap', 'capped at 100%') : null,
+    },
+    {
+      name: t('prod.performance', 'Performance'),
+      rule: t('prod.fPRule', 'Standard time for the parts made ÷ Run time. Standard time = each part × the cycle time of its component on that machine.'),
+      calc: `${h(f.idealMinutes)} ÷ ${h(f.runMinutes)}   (${num(f.good + f.reject)} ${t('prod.fParts', 'parts')})`,
+      result: gaugePct(f.performance),
+      note: rawP !== null && capped(rawP) ? t('prod.fCap', 'capped at 100%') : null,
+    },
+    {
+      name: t('prod.quality', 'Quality'),
+      rule: t('prod.fQRule', 'Good parts ÷ All parts made (good + rejected)'),
+      calc: `${num(f.good)} ÷ (${num(f.good)} + ${num(f.reject)}) = ${num(f.good)} ÷ ${num(f.good + f.reject)}`,
+      result: gaugePct(f.quality),
+    },
+    {
+      name: 'OEE',
+      rule: t('prod.fOeeRule', 'Availability × Performance × Quality'),
+      calc: `${gaugePct(f.availability)} × ${gaugePct(f.performance)} × ${gaugePct(f.quality)}`,
+      result: gaugePct(f.oee),
+      strong: true,
+    },
+    {
+      name: t('prod.target', 'Target'),
+      rule: t('prod.fTargetRule', 'Planned production time ÷ cycle time of the component running (added up machine by machine)'),
+      calc: `${h(f.plannedMinutes)} ${t('prod.fOver', 'over the cycle times')}`,
+      result: `${num(f.targetParts)} ${t('prod.fParts', 'parts')}`,
+    },
+  ];
+  return (
+    <div className="panel">
+      <h3>{t('prod.fTitle', 'How these numbers are worked out')}</h3>
+      <div className="meta">{t('prod.fHint', 'The formulas with the figures of the period, shifts and machines selected above. Each result is the value shown on the dials.')}</div>
+      <table className="table compact mt oee-formulas">
+        <thead><tr><th>{t('prod.fMeasure', 'Measure')}</th><th>{t('prod.fFormula', 'Formula')}</th><th>{t('prod.fFigures', 'With this period\'s figures')}</th><th className="num">{t('prod.fResult', 'Result')}</th></tr></thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.name} className={r.strong ? 'strong' : ''}>
+              <td><b>{r.name}</b></td>
+              <td className="small">{r.rule}</td>
+              <td className="mono small">{r.calc}{r.note ? <div className="muted">{r.note}</div> : null}</td>
+              <td className="num"><b>{r.result}</b></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="meta mt">{t('prod.fRound', 'Percentages are shown to one decimal. The multiplication uses the exact values, so multiplying the rounded figures by hand can differ by 0.1 in the last place.')}</div>
     </div>
   );
 }
@@ -77,6 +151,7 @@ export function OeePage() {
 
       {r && s ? (
         <>
+          <OeeFormulas f={s} />
           <div className="grid-2">
             <div className="panel"><h3>{t('prod.byDay', 'OEE by day')}</h3><OeeBars rows={r.days} labelWidth={70} /></div>
             <div className="panel">
