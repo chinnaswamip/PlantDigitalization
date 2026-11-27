@@ -8,7 +8,7 @@ using PlantDigitalization.Platform.Organisation;
 
 namespace PlantDigitalization.Modules.Production.Jobs;
 
-public sealed record RejectReasonDto(string Code, string Name, string Category);
+public sealed record RejectReasonDto(string Code, string Name, string Category, string? LocalName = null);
 
 public sealed record OperatorOn(string Name, Guid? UserId, DateTime SignedOnUtc);
 
@@ -61,7 +61,7 @@ public sealed class JobService(ProductionDbContext db, ProductionService product
         ShiftCalendar.Between(shifts, s.Date.AddDays(-1), s.Date, tz).Where(x => x.EndUtc <= s.StartUtc).MaxBy(x => x.StartUtc);
 
     public async Task<List<RejectReasonDto>> ReasonsAsync(CancellationToken ct = default) =>
-        (await db.RejectReasons.AsNoTracking().OrderBy(r => r.SortOrder).ToListAsync(ct)).Select(r => new RejectReasonDto(r.Code, r.Name, r.Category)).ToList();
+        (await db.RejectReasons.AsNoTracking().OrderBy(r => r.SortOrder).ToListAsync(ct)).Select(r => new RejectReasonDto(r.Code, r.Name, r.Category, r.LocalName)).ToList();
 
     private static RejectionRow Row(RejectionEntry e, IReadOnlyDictionary<Guid, string> names, IReadOnlyDictionary<string, RejectReason> reasons, Guid? me) =>
         new(e.Id, e.MachineId, names.GetValueOrDefault(e.MachineId, ""), e.OrderNumber, e.Material, e.ShiftDate, e.ShiftCode, e.AttributedUtc, e.Quantity,
@@ -75,7 +75,7 @@ public sealed class JobService(ProductionDbContext db, ProductionService product
         var tz = plant.ResolveTimeZone();
         var shifts = await production.ShiftsAsync(plant.Id, ct);
         var reasons = await db.RejectReasons.AsNoTracking().ToDictionaryAsync(r => r.Code, ct);
-        var reasonList = reasons.Values.OrderBy(r => r.SortOrder).Select(r => new RejectReasonDto(r.Code, r.Name, r.Category)).ToList();
+        var reasonList = reasons.Values.OrderBy(r => r.SortOrder).Select(r => new RejectReasonDto(r.Code, r.Name, r.Category, r.LocalName)).ToList();
         var shift = ShiftCalendar.At(shifts, now, tz);
         if (shift is null) return new(null, null, now, [], reasonList);
         var prev = Previous(shifts, shift, tz);

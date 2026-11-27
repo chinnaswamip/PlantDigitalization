@@ -26,6 +26,7 @@ public static class DemoModule
         await DemoSeeder.SeedAsync(scope.ServiceProvider);
         await DemoCheckSheets.EnsureAsync(scope.ServiceProvider);
         await DemoJobs.EnsureAsync(scope.ServiceProvider);
+        await DemoPunjabi.EnsureAsync(scope.ServiceProvider);
     }
 
     public static void MapDemoEndpoints(this WebApplication app)

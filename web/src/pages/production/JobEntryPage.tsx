@@ -6,6 +6,7 @@ import { Permissions } from '../../api/types';
 import { useSession } from '../../auth/Session';
 import { KindBadge } from '../../components/production';
 import { plantTime } from '../../util/format';
+import { localName } from '../../i18n';
 
 export function cycleSourceText(s: CycleSource, t: (k: string, d: string) => string) {
   return s === 'component' ? t('prod.src.component', 'component on this machine') : s === 'routing' ? t('prod.src.routing', 'job standard') : t('prod.src.machine', 'machine default');
@@ -134,7 +135,7 @@ function RejectDrawer({ m, r, onClose, onSaved }: { m: JobMachine; r: JobsTodayR
             <div className="jb-reasons">
               {groups.map(([cat, list]) => (
                 <div key={cat}><span className="muted small">{cat}</span>
-                  <div className="chips">{list.map((x) => <button type="button" key={x.code} className={`chip${reason === x.code ? ' active' : ''}`} onClick={() => setReason(x.code)}>{x.name}</button>)}</div>
+                  <div className="chips">{list.map((x) => <button type="button" key={x.code} className={`chip${reason === x.code ? ' active' : ''}`} onClick={() => setReason(x.code)}>{localName(x.name, x.localName)}</button>)}</div>
                 </div>
               ))}
             </div>

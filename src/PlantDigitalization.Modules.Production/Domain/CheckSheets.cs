@@ -11,6 +11,8 @@ public sealed class CheckSheetTemplate
     public Guid PlantId { get; set; }
     public string Code { get; set; } = "";
     public string Name { get; set; } = "";
+    /// <summary>The name in the plant's own language (Punjabi at GNA), shown to operators who choose it; empty = the English name.</summary>
+    public string? LocalName { get; set; }
     public string? Description { get; set; }
     /// <summary><see cref="CheckFrequencies"/>.</summary>
     public string Frequency { get; set; } = CheckFrequencies.Shift;
@@ -38,6 +40,8 @@ public sealed class CheckItem
     public Guid TemplateId { get; set; }
     public int SortOrder { get; set; }
     public string Text { get; set; } = "";
+    /// <summary>The line in the plant's own language (Punjabi at GNA); empty = the English text.</summary>
+    public string? LocalText { get; set; }
     /// <summary><see cref="CheckItemKinds"/>.</summary>
     public string Kind { get; set; } = CheckItemKinds.OkNotOk;
     /// <summary>How it is checked, for example "Visual" or "Span micrometer".</summary>

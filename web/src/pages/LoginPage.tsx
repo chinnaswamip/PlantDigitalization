@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useSession } from '../auth/Session';
 import { api, ApiError, refreshAntiforgery } from '../api/client';
 import { VendorCredit } from '../components/VendorCredit';
+import { LanguageSwitch } from '../components/LanguageSwitch';
 
 export function LoginPage() {
   const { t } = useTranslation();
@@ -49,6 +50,7 @@ export function LoginPage() {
         </label>
         <button className="btn primary block" disabled={busy}>{busy ? t('app.loading') : t('login.submit')}</button>
 
+        <LanguageSwitch className="center" />
         <div className="login-foot"><VendorCredit /></div>
       </form>
     </div>

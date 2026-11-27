@@ -122,7 +122,7 @@ public static class ProductionEndpoints
             return Results.Ok(new
             {
                 Shifts = shifts.Select(s => new { s.Code, s.Name, s.StartMinute, s.DurationMinutes, s.BreakOffsetMinutes, s.BreakMinutes }),
-                Reasons = reasons.Select(r => new { r.Code, r.Name, r.Category, r.IsPlanned, r.Color }),
+                Reasons = reasons.Select(r => new { r.Code, r.Name, r.Category, r.IsPlanned, r.Color, r.LocalName }),
                 ReasonThresholdMinutes = ProductionService.ReasonThresholdMinutes,
             });
         }).RequirePermission(Permissions.ProductionView);

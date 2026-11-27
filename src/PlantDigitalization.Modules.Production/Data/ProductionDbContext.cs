@@ -55,6 +55,7 @@ public sealed class ProductionDbContext(DbContextOptions<ProductionDbContext> op
             e.HasKey(r => r.Code);
             e.Property(r => r.Code).HasMaxLength(16);
             e.Property(r => r.Name).HasMaxLength(80);
+            e.Property(r => r.LocalName).HasMaxLength(120);
             e.Property(r => r.Category).HasMaxLength(60);
             e.Property(r => r.Color).HasMaxLength(16);
         });
@@ -126,6 +127,7 @@ public sealed class ProductionDbContext(DbContextOptions<ProductionDbContext> op
             e.ToTable("check_templates", t => t.HasCheckConstraint("ck_check_templates_frequency", "frequency IN ('shift', 'interval')"));
             e.Property(x => x.Code).HasMaxLength(24);
             e.Property(x => x.Name).HasMaxLength(120);
+            e.Property(x => x.LocalName).HasMaxLength(160);
             e.Property(x => x.Description).HasMaxLength(400);
             e.Property(x => x.Frequency).HasMaxLength(16);
             e.HasIndex(x => new { x.PlantId, x.Code }).IsUnique();
@@ -136,6 +138,7 @@ public sealed class ProductionDbContext(DbContextOptions<ProductionDbContext> op
         {
             e.ToTable("check_items", t => t.HasCheckConstraint("ck_check_items_kind", "kind IN ('ok', 'number')"));
             e.Property(x => x.Text).HasMaxLength(200);
+            e.Property(x => x.LocalText).HasMaxLength(300);
             e.Property(x => x.Kind).HasMaxLength(16);
             e.Property(x => x.Method).HasMaxLength(80);
             e.Property(x => x.Unit).HasMaxLength(16);
@@ -180,6 +183,7 @@ public sealed class ProductionDbContext(DbContextOptions<ProductionDbContext> op
             e.HasKey(x => x.Code);
             e.Property(x => x.Code).HasMaxLength(16);
             e.Property(x => x.Name).HasMaxLength(80);
+            e.Property(x => x.LocalName).HasMaxLength(120);
             e.Property(x => x.Category).HasMaxLength(60);
         });
 

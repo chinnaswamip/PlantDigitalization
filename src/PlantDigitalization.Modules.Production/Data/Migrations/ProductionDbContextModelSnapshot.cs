@@ -123,6 +123,11 @@ namespace PlantDigitalization.Modules.Production.Data.Migrations
                         .HasColumnType("character varying(16)")
                         .HasColumnName("kind");
 
+                    b.Property<string>("LocalText")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("local_text");
+
                     b.Property<double?>("Lower")
                         .HasColumnType("double precision")
                         .HasColumnName("lower");
@@ -244,6 +249,11 @@ namespace PlantDigitalization.Modules.Production.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("interval_minutes");
 
+                    b.Property<string>("LocalName")
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("local_name");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(120)
@@ -353,6 +363,11 @@ namespace PlantDigitalization.Modules.Production.Data.Migrations
                     b.Property<bool>("IsPlanned")
                         .HasColumnType("boolean")
                         .HasColumnName("is_planned");
+
+                    b.Property<string>("LocalName")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("local_name");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -720,6 +735,11 @@ namespace PlantDigitalization.Modules.Production.Data.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)")
                         .HasColumnName("category");
+
+                    b.Property<string>("LocalName")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("local_name");
 
                     b.Property<string>("Name")
                         .IsRequired()

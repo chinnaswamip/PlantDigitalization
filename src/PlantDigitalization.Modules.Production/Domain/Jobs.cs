@@ -19,6 +19,8 @@ public sealed class RejectReason
 {
     public string Code { get; set; } = "";
     public string Name { get; set; } = "";
+    /// <summary>The name in the plant's own language (Punjabi at GNA), shown to operators who choose it; empty = the English name.</summary>
+    public string? LocalName { get; set; }
     public string Category { get; set; } = "";
     public int SortOrder { get; set; }
 }

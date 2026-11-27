@@ -22,6 +22,8 @@ import { CheckReportPage } from './pages/production/CheckReportPage';
 import { JobEntryPage } from './pages/production/JobEntryPage';
 import { OperatorReportPage } from './pages/production/OperatorReportPage';
 import { CycleTimesPage } from './pages/admin/CycleTimesPage';
+import { ScanPage } from './pages/production/ScanPage';
+import { QrCardsPage } from './pages/admin/QrCardsPage';
 import type { ReactElement } from 'react';
 
 function Guard({ permission, children }: { permission: string; children: ReactElement }) {
@@ -49,6 +51,8 @@ export function App() {
         <Route path="oee" element={<Guard permission={Permissions.ProductionView}><OeePage /></Guard>} />
         <Route path="downtime" element={<Guard permission={Permissions.ProductionView}><DowntimePage /></Guard>} />
         <Route path="orders" element={<Guard permission={Permissions.ProductionView}><OrdersPage /></Guard>} />
+        <Route path="scan" element={<Guard permission={Permissions.RejectsEnter}><ScanPage /></Guard>} />
+        <Route path="admin/qr-cards" element={<Guard permission={Permissions.MachinesManage}><QrCardsPage /></Guard>} />
         <Route path="jobs" element={<Guard permission={Permissions.ProductionView}><JobEntryPage /></Guard>} />
         <Route path="operators" element={<Guard permission={Permissions.ProductionView}><OperatorReportPage /></Guard>} />
         <Route path="admin/cycle-times" element={<Guard permission={Permissions.MachinesManage}><CycleTimesPage /></Guard>} />

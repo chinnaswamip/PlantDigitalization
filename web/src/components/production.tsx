@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { localName } from '../i18n';
 import { api } from '../api/client';
 import type { HourPoint, MachineKind, OeeFigures, ProductionReference, Reason, ReasonTotal } from '../api/types';
 import { useSession } from '../auth/Session';
@@ -98,7 +99,7 @@ export function ReasonSelect({ reasons, value, onChange, disabled }: { reasons: 
       <option value="">{t('prod.chooseReason', 'Choose a reason…')}</option>
       {Object.entries(groups).map(([cat, list]) => (
         <optgroup key={cat} label={cat}>
-          {list.map((r) => <option key={r.code} value={r.code}>{r.name}{r.isPlanned ? ` (${t('prod.planned', 'planned')})` : ''}</option>)}
+          {list.map((r) => <option key={r.code} value={r.code}>{localName(r.name, r.localName)}{r.isPlanned ? ` (${t('prod.planned', 'planned')})` : ''}</option>)}
         </optgroup>
       ))}
     </select>

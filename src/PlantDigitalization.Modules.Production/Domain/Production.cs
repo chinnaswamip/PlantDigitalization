@@ -51,6 +51,8 @@ public sealed class DowntimeReason
 {
     public string Code { get; set; } = "";
     public string Name { get; set; } = "";
+    /// <summary>The name in the plant's own language (Punjabi at GNA), shown to operators who choose it; empty = the English name.</summary>
+    public string? LocalName { get; set; }
     /// <summary>Grouping for the loss analysis, for example "Breakdown" or "Setup and changeover".</summary>
     public string Category { get; set; } = "";
     public bool IsPlanned { get; set; }

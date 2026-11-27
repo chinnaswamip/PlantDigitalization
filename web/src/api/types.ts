@@ -320,7 +320,7 @@ export interface DowntimeResponse {
   stoppedMinutes: number; idleMinutes: number; offlineMinutes: number; untagged: number;
 }
 export interface MachineDetail { machine: MachineInfo; status: MachineStatus; statusSinceUtc: string | null; shift: ShiftInfo | null; figures: OeeFigures; order: OrderBrief | null; hours: HourPoint[]; stops: StopRow[]; nextOrders: OrderBrief[] }
-export interface Reason { code: string; name: string; category: string; isPlanned: boolean; color: string }
+export interface Reason { code: string; name: string; category: string; isPlanned: boolean; color: string; localName?: string | null }
 export interface ProductionReference { shifts: { code: string; name: string; startMinute: number; durationMinutes: number; breakOffsetMinutes: number; breakMinutes: number }[]; reasons: Reason[]; reasonThresholdMinutes: number }
 export type OrderStatus = 'released' | 'running' | 'completed';
 export interface OrderRow {
@@ -343,8 +343,8 @@ export interface IntegrationStatus {
 
 // ---------------- Check sheets
 
-export interface CheckItemDto { id: string; text: string; kind: 'ok' | 'number'; method: string | null; unit: string | null; nominal: number | null; lower: number | null; upper: number | null }
-export interface CheckTemplateDto { id: string; code: string; name: string; description: string | null; frequency: 'shift' | 'interval'; intervalMinutes: number; graceMinutes: number; processes: string[]; items: CheckItemDto[] }
+export interface CheckItemDto { id: string; text: string; kind: 'ok' | 'number'; method: string | null; unit: string | null; nominal: number | null; lower: number | null; upper: number | null; localText?: string | null }
+export interface CheckTemplateDto { id: string; code: string; name: string; description: string | null; frequency: 'shift' | 'interval'; intervalMinutes: number; graceMinutes: number; processes: string[]; items: CheckItemDto[]; localName?: string | null }
 export type SlotStatus = 'done' | 'late' | 'missed' | 'overdue' | 'due' | 'upcoming';
 export interface SlotRow { templateId: string; templateName: string; slotKey: string; index: number; opensUtc: string; dueUtc: string; status: SlotStatus; entryId: number | null; submittedUtc: string | null; submittedBy: string | null; failedItems: number | null }
 export interface MachineChecks { machine: MachineInfo; slots: SlotRow[] }
@@ -362,7 +362,7 @@ export interface TrendResponse { item: CheckItemDto; templateName: string; point
 // ---------------- Jobs, rejections, operators, cycle times
 
 export type CycleSource = 'component' | 'routing' | 'machine';
-export interface RejectReasonDto { code: string; name: string; category: string }
+export interface RejectReasonDto { code: string; name: string; category: string; localName?: string | null }
 export interface OperatorOn { name: string; userId: string | null; signedOnUtc: string }
 export interface JobOrder { orderNumber: string; material: string; description: string; made: number; rejected: number; cycleSeconds: number; cycleSource: CycleSource; running: boolean }
 export interface RejectionRow { id: number; machineId: string; machineName: string; orderNumber: string | null; material: string | null; shiftDate: string; shiftCode: string; attributedUtc: string; quantity: number; reasonCode: string; reasonName: string; category: string; disposition: 'scrap' | 'rework'; remarks: string | null; enteredBy: string; enteredUtc: string; mine: boolean }

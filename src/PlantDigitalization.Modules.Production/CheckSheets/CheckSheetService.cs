@@ -42,10 +42,10 @@ public static class SlotStatuses
     public const string Upcoming = "upcoming";
 }
 
-public sealed record CheckItemDto(Guid Id, string Text, string Kind, string? Method, string? Unit, double? Nominal, double? Lower, double? Upper);
+public sealed record CheckItemDto(Guid Id, string Text, string Kind, string? Method, string? Unit, double? Nominal, double? Lower, double? Upper, string? LocalText = null);
 
 public sealed record CheckTemplateDto(Guid Id, string Code, string Name, string? Description, string Frequency, int IntervalMinutes, int GraceMinutes,
-    List<string> Processes, List<CheckItemDto> Items);
+    List<string> Processes, List<CheckItemDto> Items, string? LocalName = null);
 
 public sealed record SlotRow(Guid TemplateId, string TemplateName, string SlotKey, int Index, DateTime OpensUtc, DateTime DueUtc, string Status,
     long? EntryId, DateTime? SubmittedUtc, string? SubmittedBy, int? FailedItems);
@@ -99,7 +99,7 @@ public sealed class CheckSheetService(ProductionDbContext db, ProductionService 
             .Where(t => t.PlantId == plantId && t.Active).OrderBy(t => t.SortOrder).ToListAsync(ct);
 
     public static CheckTemplateDto Dto(CheckSheetTemplate t) => new(t.Id, t.Code, t.Name, t.Description, t.Frequency, t.IntervalMinutes, t.GraceMinutes,
-        t.Processes, t.Items.OrderBy(i => i.SortOrder).Select(i => new CheckItemDto(i.Id, i.Text, i.Kind, i.Method, i.Unit, i.Nominal, i.Lower, i.Upper)).ToList());
+        t.Processes, t.Items.OrderBy(i => i.SortOrder).Select(i => new CheckItemDto(i.Id, i.Text, i.Kind, i.Method, i.Unit, i.Nominal, i.Lower, i.Upper, i.LocalText)).ToList(), t.LocalName);
 
     private static string Status(CheckSlot s, CheckEntry? e, DateTime now, bool runningShift) =>
         e is not null ? (e.SubmittedUtc <= s.DueUtc ? SlotStatuses.Done : SlotStatuses.Late)

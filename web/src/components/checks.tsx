@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import i18n, { localName } from '../i18n';
 import { api, ApiError } from '../api/client';
 import type { CheckEntryDto, CheckItemDto, CheckTemplateDto, MachineInfo, SlotRow, SlotStatus } from '../api/types';
 import { useSession } from '../auth/Session';
@@ -82,7 +83,7 @@ export function FillDrawer({ machine, slot, template, onClose, onSaved }: {
       <div className="drawer cs-form" onClick={(e) => e.stopPropagation()}>
         <div className="drawer-hd">
           <div>
-            <h2>{template.name}</h2>
+            <h2>{localName(template.name, template.localName)}</h2>
             <div className="meta"><b>{machine.displayName}</b> <KindBadge kind={machine.kind} /> · {machine.process} · {slotLabel(slot, tz, t)} · {t('checks.dueBy', 'due by {{time}}', { time: plantTime(slot.dueUtc, tz) })} <StatusPill status={slot.status} /></div>
           </div>
           <button type="button" className="btn ghost" onClick={onClose}>{t('checks.close', 'Close')}</button>
@@ -93,7 +94,7 @@ export function FillDrawer({ machine, slot, template, onClose, onSaved }: {
             {state.map(({ item, ok }, n) => (
               <div key={item.id} className={`cs-item${ok === false ? ' bad' : ok === true ? ' good' : ''}`}>
                 <div className="cs-q">
-                  <b>{n + 1}. {item.text}</b>
+                  <b>{n + 1}. {localName(item.text, item.localText)}</b>{i18n.language !== 'en' && item.localText ? <small className="muted">{item.text}</small> : null}
                   <small className="muted">{item.method}{item.kind === 'number' ? ` · ${t('checks.limits', 'limits')} ${limitsText(item)}` : ''}</small>
                 </div>
                 {item.kind === 'ok' ? (

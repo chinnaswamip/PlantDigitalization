@@ -8,6 +8,7 @@ import { useSession } from '../../auth/Session';
 import { EntryDrawer, FillDrawer, ResultBadge, slotLabel, StatusPill } from '../../components/checks';
 import { KindBadge } from '../../components/production';
 import { plantTime } from '../../util/format';
+import { localName } from '../../i18n';
 
 /** The running shift's check sheets per machine: what is due, overdue and done, and the form to fill one in. */
 export function ChecksPage() {
@@ -29,6 +30,7 @@ export function ChecksPage() {
   useEffect(() => { void load(); const h = window.setInterval(() => void load(), 30000); return () => window.clearInterval(h); }, [load]);
 
   const open = (s: SlotRow) => s.status === 'due' || s.status === 'overdue';
+  const sheetName = (id: string, name: string) => { const x = r?.templates.find((tp) => tp.id === id); return x ? localName(x.name, x.localName) : name; };
   // Of the checks still to come, only the next one per sheet is shown.
   const nextOnly = (slots: SlotRow[]) => slots.filter((s) => s.status !== 'upcoming' || slots.find((x) => x.templateId === s.templateId && x.status === 'upcoming') === s);
   const machines = useMemo(() => (r?.machines ?? []).map((m) => ({ ...m, slots: nextOnly(m.slots).filter((s) => (!sheet || s.templateId === sheet) && (!onlyOpen || open(s))) }))
@@ -53,7 +55,7 @@ export function ChecksPage() {
         <div className="filters no-print">
           <div className="presets">
             <button type="button" className={`chip${sheet === '' ? ' active' : ''}`} onClick={() => setSheet('')}>{t('checks.allSheets', 'All check sheets')}</button>
-            {(r?.templates ?? []).map((x) => <button type="button" key={x.id} className={`chip${sheet === x.id ? ' active' : ''}`} onClick={() => setSheet(x.id)}>{x.name}</button>)}
+            {(r?.templates ?? []).map((x) => <button type="button" key={x.id} className={`chip${sheet === x.id ? ' active' : ''}`} onClick={() => setSheet(x.id)}>{localName(x.name, x.localName)}</button>)}
           </div>
           <label className="check"><input type="checkbox" checked={onlyOpen} onChange={(e) => setOnlyOpen(e.target.checked)} />{t('checks.onlyOpen', 'Only checks waiting to be filled in')}</label>
         </div>
@@ -73,7 +75,7 @@ export function ChecksPage() {
             {m.slots.map((s) => (
               <div key={`${s.templateId}${s.slotKey}`} className={`cs-slot s-${s.status}`}>
                 <div className="cs-slot-main">
-                  <span className="cs-sheet">{s.templateName}</span>
+                  <span className="cs-sheet">{sheetName(s.templateId, s.templateName)}</span>
                   <span className="small">{slotLabel(s, tz, t)} · {s.entryId ? t('checks.filledAt', '{{who}} at {{time}}', { who: s.submittedBy, time: plantTime(s.submittedUtc, tz) }) : t('checks.dueByTime', 'due by {{time}}', { time: plantTime(s.dueUtc, tz) })}</span>
                 </div>
                 <div className="cs-slot-act">

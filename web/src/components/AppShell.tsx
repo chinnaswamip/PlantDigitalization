@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useSession } from '../auth/Session';
 import { Permissions } from '../api/types';
 import { VendorCredit } from './VendorCredit';
+import { LanguageSwitch } from './LanguageSwitch';
 
 /** Header with the customer's logo, the module tabs the user may open, and the Tracium footer. */
 export function AppShell() {
@@ -18,6 +19,7 @@ export function AppShell() {
     { key: 'users', to: '/admin/users', label: t('nav.users'), allowed: show('users', Permissions.UsersManage) },
     { key: 'machines', to: '/admin/machines', label: t('nav.machines'), allowed: show('machines', Permissions.MachinesManage) },
     { key: 'cycle-times', to: '/admin/cycle-times', label: t('nav.cycleTimes', 'Cycle Times'), allowed: show('cycle-times', Permissions.MachinesManage) },
+    { key: 'qr-cards', to: '/admin/qr-cards', label: t('nav.qrCards', 'QR Cards'), allowed: show('qr-cards', Permissions.MachinesManage) },
     { key: 'layouts', to: '/admin/layouts', label: t('nav.layouts'), allowed: show('layouts', Permissions.LayoutsManage) },
     { key: 'organisation', to: '/admin/organisation', label: t('nav.organisation'), allowed: show('organisation', Permissions.OrganisationManage) },
     { key: 'audit', to: '/admin/audit', label: t('nav.audit'), allowed: show('audit', Permissions.AuditView) },
@@ -34,6 +36,7 @@ export function AppShell() {
           </div>
         </div>
         <div className="header-right">
+          <LanguageSwitch />
           {me.plants.length > 1 ? (
             <label className="plant-select">
               <span>{t('app.plant')}</span>
@@ -58,6 +61,7 @@ export function AppShell() {
         {can(Permissions.ProductionView) ? <NavLink to="/oee">{t('nav.oee', 'OEE')}</NavLink> : null}
         {can(Permissions.ProductionView) ? <NavLink to="/downtime">{t('nav.downtime', 'Downtime')}</NavLink> : null}
         {show('orders', Permissions.ProductionView) ? <NavLink to="/orders">{t('nav.orders', 'Orders')}</NavLink> : null}
+        {can(Permissions.RejectsEnter) ? <NavLink to="/scan">{t('nav.scan', 'Scan Station')}</NavLink> : null}
         {can(Permissions.ProductionView) ? <NavLink to="/jobs">{t('nav.jobs', 'Job Entry')}</NavLink> : null}
         {can(Permissions.ProductionView) ? <NavLink to="/checks" end>{t('nav.checks', 'Check Sheets')}</NavLink> : null}
         {can(Permissions.ProductionView) ? <NavLink to="/checks/report">{t('nav.checkReports', 'Check Reports')}</NavLink> : null}
