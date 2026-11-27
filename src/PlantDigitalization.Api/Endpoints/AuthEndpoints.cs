@@ -28,7 +28,9 @@ public static class AuthEndpoints
             var tokens = af.GetAndStoreTokens(http);
             http.Response.Cookies.Append("XSRF-TOKEN", tokens.RequestToken!, new CookieOptions
             {
-                HttpOnly = false, Secure = http.Request.IsHttps, SameSite = SameSiteMode.Strict, Path = "/",
+                // Scoped to this application's path, so two installations on one domain (/gna-gears, /gna-gears-v2) keep their own token.
+                HttpOnly = false, Secure = http.Request.IsHttps, SameSite = SameSiteMode.Strict,
+                Path = http.Request.PathBase.HasValue ? http.Request.PathBase.Value : "/",
             });
             return Results.NoContent();
         }).AllowAnonymous();

@@ -18,15 +18,19 @@
 set -euo pipefail
 
 DOMAIN=demo.traciumtech.com
-PATHBASE=/gna-gears
-PORT=5090
-MQTT_PORT=1884
-SVC=gna-demo
-APPUSER=gnademo
-DIR=/opt/gna-demo
-ETC=/etc/gna-demo
-DATA=/var/lib/gna-demo
-LOGS=/var/log/gna-demo
+# A second, separate instance on the same server: set these before running, e.g.
+#   sudo PATHBASE=/gna-gears-v2 PORT=5091 MQTT_PORT=1885 SVC=gna-demo2 APPUSER=gnademo2 DBNAME=gna_demo2 bash install-gna-demo.sh <zip>
+# (folders follow SVC). The defaults are the first instance.
+PATHBASE=${PATHBASE:-/gna-gears}
+PORT=${PORT:-5090}
+MQTT_PORT=${MQTT_PORT:-1884}
+SVC=${SVC:-gna-demo}
+APPUSER=${APPUSER:-gnademo}
+DBNAME=${DBNAME:-gna_demo}
+DIR=/opt/$SVC
+ETC=/etc/$SVC
+DATA=/var/lib/$SVC
+LOGS=/var/log/$SVC
 SNIP=/etc/nginx/snippets/$SVC.conf
 INCLUDE_LINE="    include snippets/$SVC.conf;"
 STAMP=$(date +%F-%H%M%S)
@@ -58,7 +62,7 @@ if [ ! -f "$ETC/secrets.env" ]; then
   gen() { openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | head -c "$1"; }
   DBPW=$(gen 28); DEMOPW="Gna-$(gen 10)"; SAPW=$(gen 24); ADMINPW=$(gen 18)
   cat > "$ETC/secrets.env" <<EOF
-ConnectionStrings__PlantDigitalization=Host=127.0.0.1;Port=5432;Database=gna_demo;Username=$APPUSER;Password=$DBPW
+ConnectionStrings__PlantDigitalization=Host=127.0.0.1;Port=5432;Database=$DBNAME;Username=$APPUSER;Password=$DBPW
 Demo__UserPassword=$DEMOPW
 Sap__Password=$SAPW
 Bootstrap__SuperAdmin__UserName=superadmin
@@ -77,7 +81,7 @@ EOF
   else
     sudo -u postgres psql -qc "ALTER ROLE $APPUSER PASSWORD '$DBPW'"
   fi
-  sudo -u postgres psql -tAc "SELECT 1 FROM pg_database WHERE datname='gna_demo'" | grep -q 1 || sudo -u postgres psql -qc "CREATE DATABASE gna_demo OWNER $APPUSER"
+  sudo -u postgres psql -tAc "SELECT 1 FROM pg_database WHERE datname='$DBNAME'" | grep -q 1 || sudo -u postgres psql -qc "CREATE DATABASE $DBNAME OWNER $APPUSER"
   echo "   generated new secrets in $ETC (root only)"
 else
   echo "   keeping existing secrets and database"
