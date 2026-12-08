@@ -1,0 +1,31 @@
+/* Fitting the approved design into the portal frame (portal header above, portal footer below). */
+.app-main:has(> .ykk-cs), .app-main:has(.ykk-cs) { padding: 0; }
+.ykk-cs { min-height: calc(100vh - 110px); background: var(--bg); }
+.ykk-cs .shell { min-height: 0; }
+/* the portal header (60 px) is sticky above the module menu */
+.ykk-cs .topnav { top: 60px; }
+.ykk-cs .cs-mhead { display: none; }
+.ykk-cs .topnav .dr-hd { display: none; }
+.ykk-cs .nav-r .hchip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 999px; background: rgba(255,255,255,.08); color: rgba(255,255,255,.85); font-size: 11.5px; font-weight: 600; }
+.ykk-cs .nav-r .hchip .dot { width: 7px; height: 7px; border-radius: 50%; background: #5BE08F; }
+.ykk-cs .nav-r .role-pill { font-size: 11.5px; font-weight: 700; color: var(--navy-2); background: var(--gold); border-radius: 999px; padding: 5px 12px; white-space: nowrap; }
+.ykk-cs .toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 900; }
+.ykk-cs .btab .bb { position: absolute; }
+
+@media (max-width: 1100px) {
+  .ykk-cs .cs-mhead { display: flex; align-items: center; gap: 12px; position: sticky; top: 54px; z-index: 70; background: #fff; border-bottom: 1px solid var(--line); padding: 8px 14px; }
+  .ykk-cs .cs-mhead b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ykk-cs .topnav { top: 0; }
+  .ykk-cs .topnav .dr-hd { display: flex; }
+  .ykk-cs .topnav .nav-r .hchip, .ykk-cs .topnav .nav-r .role-pill { color: #fff; }
+}
+@media (max-width: 720px) {
+  .ykk-cs .cs-mhead { top: 54px; }
+}
+@media print {
+  .ykk-cs .cs-mhead { display: none !important; }
+}
+/* stacked summary on phones: the 220 px flex basis must not become a height */
+@media (max-width: 700px) {
+  .ykk-cs .es-body > * { flex: 0 0 auto; }
+}

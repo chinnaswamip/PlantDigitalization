@@ -177,7 +177,7 @@ erDiagram
 | Phase | Content | Status |
 |---|---|---|
 | 1 | Database design, migration, seeding of the 20 forms and masters; API for bootstrap, submissions (all five kinds), photos, approvals, sign-offs, admin settings; tests | **Done** |
-| 2 | Web: the approved shell (top menu, drawer, bottom tabs), Data Entry for every form kind, Approvals and My Submissions, record dialog with history and photos | Next |
-| 3 | Monthly sheets on the original paper forms (print / PDF), digital view, sign-off | |
+| 2 | Web: the approved shell (top menu, drawer, bottom tabs), Data Entry for every form kind, Approvals and My Submissions, record dialog with history and photos | **Done** |
+| 3 | Monthly sheets on the original paper forms (print / PDF), digital view, sign-off | Next |
 | 4 | Dashboard, Analytical View, the 8 reports, CSV / Excel export | |
 | 5 | Admin Settings screens; review on a 10–11" Android tablet; merge to `develop`, then `main` | |

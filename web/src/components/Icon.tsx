@@ -3,6 +3,7 @@ const paths: Record<string, string> = {
   grid: 'M4 4h4v4H4zM10 4h4v4h-4zM16 4h4v4h-4zM4 10h4v4H4zM10 10h4v4h-4zM16 10h4v4h-4zM4 16h4v4H4zM10 16h4v4h-4zM16 16h4v4h-4z',
   home: 'M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10',
   monitor: 'M3 4h18v12H3zM8 20h8M12 16v4M7 12l3-3 2 2 4-4',
+  checklist: 'M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM8.5 8.5l1.5 1.5 3-3M15 9h1M8.5 15l1.5 1.5 3-3M15 15.5h1',
   clipboard: 'M9 4h6v3H9zM7 5H5v16h14V5h-2M8 11h8M8 15h5',
   chart: 'M4 20V10M10 20V4M16 20v-8M22 20H2',
   file: 'M6 2h8l5 5v15H6zM14 2v5h5M9 13h6M9 17h6',
