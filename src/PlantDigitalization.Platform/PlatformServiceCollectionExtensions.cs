@@ -1,10 +1,15 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 using PlantDigitalization.Platform.Access;
 using PlantDigitalization.Platform.Audit;
+using PlantDigitalization.Platform.Contracts;
 using PlantDigitalization.Platform.Data;
+using PlantDigitalization.Platform.Files;
+using PlantDigitalization.Platform.Portal;
+using PlantDigitalization.Platform.Security;
 
 namespace PlantDigitalization.Platform;
 
@@ -33,10 +38,45 @@ public static class PlatformServiceCollectionExtensions
         services.AddDbContext<PlatformDbContext>((sp, o) =>
             o.UsePlantDatabase(sp.GetRequiredService<NpgsqlDataSource>(), PlatformDbContext.Schema));
 
+        if (!services.Any(d => d.ServiceType == typeof(ModuleCatalog))) services.AddSingleton(new ModuleCatalog());
         services.AddMemoryCache();
-        services.AddSingleton(TimeProvider.System);
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddHttpContextAccessor();
         services.AddScoped<AccessService>();
         services.AddScoped<AuditService>();
+        services.AddScoped<PortalService>();
+        services.AddScoped<SessionService>();
+        services.AddScoped<ICurrentAccess, CurrentAccess>();
+        services.AddScoped<IAuditWriter, RequestAuditWriter>();
+        services.TryAddSingleton<ISecondFactor, NoSecondFactor>();
+        services.AddSingleton<IModuleDatabase, PlantModuleDatabase>();
+        services.AddScoped<IOrganisationDirectory, OrganisationDirectory>();
+        services.Configure<Branding.BrandingOptions>(config.GetSection(Branding.BrandingOptions.SectionName));
+        services.AddSingleton<IBrandingProvider, BrandingProvider>();
+
+        services.Configure<AuthSessionOptions>(config.GetSection(AuthSessionOptions.SectionName));
+        services.Configure<StorageOptions>(config.GetSection(StorageOptions.SectionName));
+        services.TryAddSingleton<IFileScanner, NoFileScanner>();
+        services.AddScoped<ISecureUploadService, SecureUploadService>();
+        services.AddSingleton<ISafeSpreadsheetReader, SafeSpreadsheetReader>();
+        return services;
+    }
+
+    /// <summary>
+    /// Registers a module: its manifest joins the catalogue and its services are added. The host calls this once
+    /// per module; endpoints are mapped later by <c>MapPortalModules</c>.
+    /// </summary>
+    public static IServiceCollection AddPortalModule(this IServiceCollection services, IPortalModule module, IConfiguration config)
+    {
+        var catalog = services.FirstOrDefault(d => d.ServiceType == typeof(ModuleCatalog))?.ImplementationInstance as ModuleCatalog;
+        if (catalog is null)
+        {
+            catalog = new ModuleCatalog();
+            services.AddSingleton(catalog);
+        }
+        catalog.Add(module);
+        services.AddSingleton(module);
+        module.AddServices(services, config);
         return services;
     }
 }

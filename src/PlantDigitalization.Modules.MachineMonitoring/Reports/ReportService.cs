@@ -4,7 +4,7 @@ using PlantDigitalization.Modules.MachineMonitoring.Data;
 using PlantDigitalization.Modules.MachineMonitoring.Domain;
 using PlantDigitalization.Modules.MachineMonitoring.Engine;
 using PlantDigitalization.Modules.MachineMonitoring.Live;
-using PlantDigitalization.Platform.Organisation;
+using PlantDigitalization.Platform.Contracts;
 
 namespace PlantDigitalization.Modules.MachineMonitoring.Reports;
 
@@ -31,7 +31,7 @@ public sealed class ReportService(MonitoringDbContext db, IOptions<MonitoringOpt
     /// same time of day: half a shift beside a whole one makes every trend look like a collapse.
     /// </summary>
     public async Task<PeriodReport> BuildPeriodAsync(
-        Plant plant, IReadOnlyList<Machine> machines, IReadOnlyList<PeriodLayout> layouts,
+        PlantInfo plant, IReadOnlyList<Machine> machines, IReadOnlyList<PeriodLayout> layouts,
         DateOnly from, DateOnly to, CancellationToken ct = default)
     {
         var tz = plant.ResolveTimeZone();

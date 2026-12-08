@@ -6,7 +6,7 @@ using PlantDigitalization.Platform.Data;
 
 namespace PlantDigitalization.Platform.Audit;
 
-public sealed record AuditContext(Guid? UserId, string UserName, string? IpAddress);
+public sealed record AuditContext(Guid? UserId, string UserName, string? IpAddress, string? UserAgent = null, string? CorrelationId = null);
 
 /// <summary>
 /// Writes the tamper-evident audit trail. Rows are chained with SHA-256, and a
@@ -20,7 +20,7 @@ public sealed class AuditService(PlatformDbContext db, TimeProvider clock)
 
     public async Task WriteAsync(
         AuditContext who, string action, string entityType, string entityId,
-        Guid? plantId = null, object? details = null, CancellationToken ct = default)
+        Guid? plantId = null, object? details = null, CancellationToken ct = default, string? moduleKey = null)
     {
         var strategy = db.Database.CreateExecutionStrategy();
         await strategy.ExecuteAsync(async () =>
@@ -44,6 +44,9 @@ public sealed class AuditService(PlatformDbContext db, TimeProvider clock)
                 PlantId = plantId,
                 Details = details is null ? null : JsonSerializer.Serialize(details),
                 IpAddress = who.IpAddress,
+                ModuleKey = moduleKey,
+                UserAgent = Truncate(who.UserAgent, 512),
+                CorrelationId = Truncate(who.CorrelationId, 64),
                 PreviousHash = previous,
             };
             entry.Hash = ComputeHash(entry);
@@ -59,6 +62,8 @@ public sealed class AuditService(PlatformDbContext db, TimeProvider clock)
     private static DateTime ToMicroseconds(DateTime utc) =>
         new(utc.Ticks - utc.Ticks % 10, DateTimeKind.Utc);
 
+    private static string? Truncate(string? v, int max) => v is null ? null : v.Length <= max ? v : v[..max];
+
     public static string ComputeHash(AuditEntry e)
     {
         var canonical = string.Join('\u001f',
@@ -72,6 +77,10 @@ public sealed class AuditService(PlatformDbContext db, TimeProvider clock)
             e.PlantId?.ToString("N") ?? "",
             e.Details ?? "",
             e.IpAddress ?? "");
+
+        // Rows written before the portal have none of these; their hash stays exactly as it was.
+        if (e.ModuleKey is not null || e.UserAgent is not null || e.CorrelationId is not null)
+            canonical = string.Join('\u001f', canonical, e.ModuleKey ?? "", e.UserAgent ?? "", e.CorrelationId ?? "");
 
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical)));
     }

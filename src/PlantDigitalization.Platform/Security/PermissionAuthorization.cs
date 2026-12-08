@@ -1,9 +1,7 @@
-using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Options;
 using PlantDigitalization.Platform.Access;
+using PlantDigitalization.Platform.Contracts;
 
 namespace PlantDigitalization.Platform.Security;
 
@@ -13,8 +11,8 @@ public sealed class PermissionRequirement(string permission) : IAuthorizationReq
 }
 
 /// <summary>
-/// Grants when the user holds the permission in at least one plant. Endpoints
-/// that act on a specific plant or machine check the plant again themselves.
+/// Grants when the user holds the permission in at least one plant. Endpoints that act on a record then load it
+/// through the permission's data scope, so a record outside the user's plants or scope is never reached.
 /// </summary>
 public sealed class PermissionHandler(AccessService access) : AuthorizationHandler<PermissionRequirement>
 {
@@ -24,14 +22,15 @@ public sealed class PermissionHandler(AccessService access) : AuthorizationHandl
         if (context.User.HasClaim(AppClaimsPrincipalFactory.MustChangePasswordClaim, "true")) return;
 
         var profile = await access.GetAsync(userId);
-        if (profile.Has(requirement.Permission)) context.Succeed(requirement);
+        // "a|b" means any of them (see RequireAnyPermission).
+        if (requirement.Permission.Split('|').Any(profile.Has)) context.Succeed(requirement);
     }
 }
 
 /// <summary>Builds "perm:xyz" policies on demand, so there is no list of policies to keep in sync.</summary>
 public sealed class PermissionPolicyProvider(IOptions<AuthorizationOptions> options) : IAuthorizationPolicyProvider
 {
-    public const string Prefix = "perm:";
+    public const string Prefix = PermissionEndpointExtensions.PolicyPrefix;
     private readonly DefaultAuthorizationPolicyProvider _fallback = new(options);
 
     public Task<AuthorizationPolicy> GetDefaultPolicyAsync() => _fallback.GetDefaultPolicyAsync();
@@ -47,18 +46,4 @@ public sealed class PermissionPolicyProvider(IOptions<AuthorizationOptions> opti
             .Build();
         return Task.FromResult<AuthorizationPolicy?>(policy);
     }
-}
-
-public static class PermissionExtensions
-{
-    public static TBuilder RequirePermission<TBuilder>(this TBuilder builder, string permission)
-        where TBuilder : IEndpointConventionBuilder =>
-        builder.RequireAuthorization(PermissionPolicyProvider.Prefix + permission);
-
-    public static Guid? GetUserId(this ClaimsPrincipal user) =>
-        Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
-
-    public static string GetUserName(this ClaimsPrincipal user) => user.Identity?.Name ?? "";
-
-    public static string? GetClientIp(this HttpContext http) => http.Connection.RemoteIpAddress?.ToString();
 }

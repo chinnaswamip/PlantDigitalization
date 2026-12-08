@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The reference module: copy this project to start a new one. It references the platform contracts only.
+    Off in production unless Portal:SampleModule is true; used by the tests for scope, approval and upload rules.
+  -->
+  <PropertyGroup>
+    <RootNamespace>PlantDigitalization.Modules.Sample</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\PlantDigitalization.Platform.Contracts\PlantDigitalization.Platform.Contracts.csproj" />
+  </ItemGroup>
+</Project>

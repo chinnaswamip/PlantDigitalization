@@ -1,0 +1,16 @@
+{
+  "name": "plant-digitalization-web-lint",
+  "private": true,
+  "description": "ESLint with security rules for ../src. Kept apart because typescript-eslint needs the TypeScript 6 API, while the app builds with TypeScript 7.",
+  "type": "module",
+  "scripts": { "lint": "cd .. && node lint/node_modules/eslint/bin/eslint.js -c lint/eslint.config.js --max-warnings 0 src" },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.16.0",
+    "eslint-plugin-no-unsanitized": "4.1.5",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "eslint-plugin-security": "4.2.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.75.0"
+  }
+}

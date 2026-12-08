@@ -49,7 +49,13 @@ public sealed class PgNotificationListener(
 
                 foreach (var channel in byChannel.Keys)
                 {
+                    // LISTEN takes an identifier, not a parameter. Channel names are code constants; this check
+                    // guarantees the identifier can never carry anything else.
+                    if (!System.Text.RegularExpressions.Regex.IsMatch(channel, "^[a-z_][a-z0-9_]{0,62}$"))
+                        throw new InvalidOperationException($"Invalid notification channel name '{channel}'.");
+#pragma warning disable CA2100 // Validated identifier above; LISTEN cannot be parameterised.
                     await using var cmd = new NpgsqlCommand($"LISTEN \"{channel}\"", conn);
+#pragma warning restore CA2100
                     await cmd.ExecuteNonQueryAsync(stoppingToken);
                 }
 

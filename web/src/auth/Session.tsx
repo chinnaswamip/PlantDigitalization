@@ -6,10 +6,15 @@ interface SessionValue {
   branding: Branding | null;
   me: Me | null;
   loading: boolean;
+  /** The plant whose data module pages show. */
   plant: PlantAccess | null;
   setPlantId: (id: string) => void;
+  /** Holds the permission in the selected plant. Screens only hide what the server would refuse anyway. */
   can: (permission: string) => boolean;
-  login: (userName: string, password: string, rememberMe: boolean) => Promise<void>;
+  /** Holds the permission in any plant. */
+  canAnywhere: (permission: string) => boolean;
+  /** Signs in; returns where the server says to go (a safe, permitted route). */
+  login: (userName: string, password: string, returnUrl?: string) => Promise<string>;
   logout: () => Promise<void>;
   reload: () => Promise<void>;
 }
@@ -28,7 +33,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [plantId, setPlantIdState] = useState<string | null>(readStoredPlant());
 
   const loadMe = useCallback(async () => {
-    try { setMe(await api.get<Me>('api/auth/me')); } catch { setMe(null); }
+    try { setMe(await api.get<Me>('api/portal/me')); } catch { setMe(null); }
   }, []);
 
   useEffect(() => {
@@ -56,14 +61,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     try { localStorage.setItem(PLANT_KEY, id); } catch { /* private mode */ }
   }, []);
 
-  // Permissions are per plant; the screen follows the plant that is selected.
   const can = useCallback((permission: string) => !!plant?.permissions.includes(permission), [plant]);
+  const canAnywhere = useCallback((permission: string) => !!me?.permissions.includes(permission), [me]);
 
-  const login = useCallback(async (userName: string, password: string, rememberMe: boolean) => {
-    await api.post('api/auth/login', { userName, password, rememberMe });
+  const login = useCallback(async (userName: string, password: string, returnUrl?: string) => {
+    await refreshAntiforgery('sign-in');
+    const r = await api.post<{ redirect: string }>('api/auth/login', { userName, password, returnUrl: returnUrl ?? null });
     await refreshAntiforgery();
-    await loadMe();
-  }, [loadMe]);
+    // The caller navigates to r.redirect first, then calls reload(), so the first page drawn is the right one.
+    return r.redirect;
+  }, []);
 
   const logout = useCallback(async () => {
     try { await api.post('api/auth/logout'); } finally {
@@ -73,8 +80,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<SessionValue>(() => ({
-    branding, me, loading, plant, setPlantId, can, login, logout, reload: loadMe,
-  }), [branding, me, loading, plant, setPlantId, can, login, logout, loadMe]);
+    branding, me, loading, plant, setPlantId, can, canAnywhere, login, logout, reload: loadMe,
+  }), [branding, me, loading, plant, setPlantId, can, canAnywhere, login, logout, loadMe]);
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

@@ -1,16 +1,17 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using PlantDigitalization.Modules.MachineMonitoring.Data;
 using PlantDigitalization.Platform.Access;
 using PlantDigitalization.Platform.Data;
 using PlantDigitalization.Platform.Identity;
+using PlantDigitalization.Platform.Portal;
 
 namespace PlantDigitalization.Api.Startup;
 
 /// <summary>
-/// Applies migrations (when enabled) and creates the first Super Admin on an
-/// empty database from the Bootstrap settings. The bootstrap password belongs in
-/// user secrets or the protected secrets file, and must be changed at first sign-in.
+/// At start-up: applies migrations (when enabled) for the core and every module, records the registered modules
+/// and their permissions, creates the first Super Admin on an empty database, and in Development seeds test users.
+/// In production set Database:MigrateOnStartup to false and run migrations as the schema owner, so the
+/// application's own database login needs no rights to change the schema.
 /// </summary>
 public static class DatabaseInitializer
 {
@@ -20,14 +21,26 @@ public static class DatabaseInitializer
         var sp = scope.ServiceProvider;
         var config = sp.GetRequiredService<IConfiguration>();
         var log = sp.GetRequiredService<ILoggerFactory>().CreateLogger("Startup");
+        var migrate = config.GetValue("Database:MigrateOnStartup", false);
+        var catalog = sp.GetRequiredService<ModuleCatalog>();
 
-        if (config.GetValue("Database:MigrateOnStartup", false))
-        {
-            await sp.GetRequiredService<PlatformDbContext>().Database.MigrateAsync();
-            await sp.GetRequiredService<MonitoringDbContext>().Database.MigrateAsync();
-            log.LogInformation("Database migrations applied");
-        }
+        var db = sp.GetRequiredService<PlatformDbContext>();
+        if (migrate) await db.Database.MigrateAsync();
+        foreach (var module in catalog.Modules) await module.InitialiseAsync(sp, migrate, CancellationToken.None);
+        if (migrate) log.LogInformation("Database migrations applied");
 
+        var added = await ModuleRegistrySync.SyncAsync(db, catalog, sp.GetRequiredService<TimeProvider>(),
+            activateNewModules: config.GetValue("Portal:ActivateNewModules", true));
+        foreach (var key in added) log.LogInformation("Module '{Module}' registered", key);
+
+        await EnsureSuperAdminAsync(sp, config, log);
+
+        if (app.Environment.IsDevelopment() && config.GetValue("Seed:TestUsers", false))
+            await DevSeed.SeedAsync(sp, config["Seed:Password"], log);
+    }
+
+    private static async Task EnsureSuperAdminAsync(IServiceProvider sp, IConfiguration config, ILogger log)
+    {
         var users = sp.GetRequiredService<UserManager<AppUser>>();
         if (await users.Users.AnyAsync()) return;
 
@@ -35,14 +48,15 @@ public static class DatabaseInitializer
         var password = config["Bootstrap:SuperAdmin:Password"];
         if (string.IsNullOrWhiteSpace(userName) || string.IsNullOrWhiteSpace(password))
         {
-            log.LogWarning("No users exist. Set Bootstrap:SuperAdmin:UserName and Bootstrap:SuperAdmin:Password (user secrets) to create the first Super Admin, or run the MongoDB import tool.");
+            log.LogWarning("No users exist. Set Bootstrap:SuperAdmin:UserName and Bootstrap:SuperAdmin:Password (user secrets or environment) to create the first Super Admin.");
             return;
         }
 
+        var now = DateTime.UtcNow;
         var user = new AppUser
         {
             UserName = userName, Email = userName.Contains('@') ? userName : null, DisplayName = "Super Administrator",
-            EmailConfirmed = true, CreatedUtc = DateTime.UtcNow, MustChangePassword = true,
+            EmailConfirmed = true, CreatedUtc = now, PasswordChangedUtc = now, MustChangePassword = true,
         };
         var result = await users.CreateAsync(user, password);
         if (!result.Succeeded)
@@ -52,7 +66,7 @@ public static class DatabaseInitializer
         }
 
         var db = sp.GetRequiredService<PlatformDbContext>();
-        db.RoleAssignments.Add(new UserRoleAssignment { UserId = user.Id, RoleKey = Roles.SuperAdmin, CreatedUtc = DateTime.UtcNow });
+        db.PortalUserRoles.Add(new UserRole { UserId = user.Id, RoleId = Roles.SuperAdminId, CreatedUtc = now });
         await db.SaveChangesAsync();
         log.LogWarning("Created bootstrap Super Admin '{User}'. The password must be changed at first sign-in.", userName);
     }

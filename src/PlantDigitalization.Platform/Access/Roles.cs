@@ -1,8 +1,8 @@
 namespace PlantDigitalization.Platform.Access;
 
 /// <summary>
-/// System roles. Each bundles a fixed set of permissions. A user holds a role
-/// for a scope: all plants for Super Admin, one plant for every other role.
+/// The system roles. Since the portal, roles and their permissions live in the database (seeded by the
+/// PortalCore migration); only the keys and fixed ids are kept here for code that must recognise them.
 /// </summary>
 public static class Roles
 {
@@ -11,42 +11,8 @@ public static class Roles
     public const string Supervisor = "supervisor";
     public const string Operator = "operator";
 
-    public sealed record RoleDefinition(
-        string Key,
-        string Name,
-        string Description,
-        bool GlobalScope,
-        bool SeesAllMachinesInScope,
-        IReadOnlySet<string> Permissions);
-
-    public static readonly IReadOnlyList<RoleDefinition> Definitions = new[]
-    {
-        new RoleDefinition(SuperAdmin, "Super Admin", "Full access to every plant and setting.",
-            GlobalScope: true, SeesAllMachinesInScope: true,
-            Permissions: new HashSet<string>(Access.Permissions.All)),
-
-        new RoleDefinition(PlantAdmin, "Plant Admin", "Manages users, machines and layouts for one plant.",
-            GlobalScope: false, SeesAllMachinesInScope: true,
-            Permissions: new HashSet<string>
-            {
-                Access.Permissions.UsersManage, Access.Permissions.OrganisationManage, Access.Permissions.AuditView,
-                Access.Permissions.FloorView, Access.Permissions.ReportsView, Access.Permissions.ReportsExport,
-                Access.Permissions.HealthView, Access.Permissions.LayoutsManage, Access.Permissions.MachinesManage
-            }),
-
-        new RoleDefinition(Supervisor, "Supervisor", "Monitors the plant and works with reports.",
-            GlobalScope: false, SeesAllMachinesInScope: true,
-            Permissions: new HashSet<string>
-            {
-                Access.Permissions.FloorView, Access.Permissions.ReportsView,
-                Access.Permissions.ReportsExport, Access.Permissions.HealthView
-            }),
-
-        new RoleDefinition(Operator, "Operator", "Sees the live status of the machines assigned to them.",
-            GlobalScope: false, SeesAllMachinesInScope: false,
-            Permissions: new HashSet<string> { Access.Permissions.FloorView }),
-    };
-
-    public static RoleDefinition? Find(string key) =>
-        Definitions.FirstOrDefault(r => string.Equals(r.Key, key, StringComparison.OrdinalIgnoreCase));
+    public static readonly Guid SuperAdminId = new("0193a000-0000-7000-8000-000000000001");
+    public static readonly Guid PlantAdminId = new("0193a000-0000-7000-8000-000000000002");
+    public static readonly Guid SupervisorId = new("0193a000-0000-7000-8000-000000000003");
+    public static readonly Guid OperatorId = new("0193a000-0000-7000-8000-000000000004");
 }

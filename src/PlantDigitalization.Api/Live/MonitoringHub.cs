@@ -7,7 +7,7 @@ using PlantDigitalization.Modules.MachineMonitoring.Data;
 using PlantDigitalization.Modules.MachineMonitoring.Ingestion;
 using PlantDigitalization.Modules.MachineMonitoring.Live;
 using PlantDigitalization.Platform.Access;
-using PlantDigitalization.Platform.Security;
+using PlantDigitalization.Platform.Contracts;
 
 namespace PlantDigitalization.Api.Live;
 
@@ -37,10 +37,10 @@ public sealed class MonitoringHub(AccessService access, MachineAccessService mac
 
         access.Invalidate(userId);
         var profile = await access.GetAsync(userId, Context.ConnectionAborted);
-        foreach (var plantId in profile.PlantsWith(Permissions.FloorView))
+        foreach (var plantId in profile.PlantsWith(MonitoringPermissions.FloorView))
             await Groups.AddToGroupAsync(Context.ConnectionId, PlantGroup(plantId), Context.ConnectionAborted);
 
-        foreach (var m in await machines.VisibleMachinesAsync(profile, Permissions.FloorView, ct: Context.ConnectionAborted))
+        foreach (var m in await machines.VisibleMachinesAsync(profile, MonitoringPermissions.FloorView, ct: Context.ConnectionAborted))
             await Groups.AddToGroupAsync(Context.ConnectionId, MachineGroup(m.Id), Context.ConnectionAborted);
     }
 }

@@ -5,6 +5,7 @@ using PlantDigitalization.Platform.Access;
 using PlantDigitalization.Platform.Audit;
 using PlantDigitalization.Platform.Identity;
 using PlantDigitalization.Platform.Organisation;
+using PlantDigitalization.Platform.Portal;
 
 namespace PlantDigitalization.Platform.Data;
 
@@ -17,8 +18,17 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
     public DbSet<Plant> Plants => Set<Plant>();
     public DbSet<Section> Sections => Set<Section>();
     public DbSet<Line> Lines => Set<Line>();
+    /// <summary>Before the portal: role keys per user. Copied into <see cref="PortalUserRoles"/> by the PortalCore migration and no longer read; kept until dropping it is approved.</summary>
     public DbSet<UserRoleAssignment> RoleAssignments => Set<UserRoleAssignment>();
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
+    public DbSet<PortalModule> Modules => Set<PortalModule>();
+    public DbSet<PermissionDefinition> PermissionDefinitions => Set<PermissionDefinition>();
+    public DbSet<Role> PortalRoles => Set<Role>();
+    public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
+    public DbSet<UserRole> PortalUserRoles => Set<UserRole>();
+    public DbSet<UserDataScope> UserDataScopes => Set<UserDataScope>();
+    public DbSet<UserSession> Sessions => Set<UserSession>();
+    public DbSet<StoredFile> StoredFiles => Set<StoredFile>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -32,6 +42,7 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
             e.Property(u => u.DisplayName).HasMaxLength(200);
             e.Property(u => u.PreferredLanguage).HasMaxLength(16);
         });
+        // Identity's own role tables are not used; portal roles are below. Renamed so they cannot be confused.
         b.Entity<IdentityRole<Guid>>().ToTable("identity_roles");
         b.Entity<IdentityUserRole<Guid>>().ToTable("identity_user_roles");
         b.Entity<IdentityUserClaim<Guid>>().ToTable("user_claims");
@@ -89,6 +100,93 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
             e.Property(a => a.Hash).HasMaxLength(64);
             e.HasIndex(a => a.TimestampUtc);
             e.HasIndex(a => new { a.EntityType, a.EntityId });
+            e.Property(a => a.ModuleKey).HasMaxLength(64);
+            e.Property(a => a.UserAgent).HasMaxLength(512);
+            e.Property(a => a.CorrelationId).HasMaxLength(64);
+            e.HasIndex(a => a.ModuleKey);
+        });
+
+        b.Entity<PortalModule>(e =>
+        {
+            e.ToTable("modules");
+            e.HasKey(m => m.Key);
+            e.Property(m => m.Key).HasMaxLength(64);
+            e.Property(m => m.DisplayName).HasMaxLength(100);
+            e.Property(m => m.Description).HasMaxLength(500);
+            e.Property(m => m.Icon).HasMaxLength(40);
+            e.Property(m => m.Route).HasMaxLength(100);
+        });
+
+        b.Entity<PermissionDefinition>(e =>
+        {
+            e.ToTable("permissions");
+            e.HasKey(p => p.Key);
+            e.Property(p => p.Key).HasMaxLength(128);
+            e.Property(p => p.ModuleKey).HasMaxLength(64);
+            e.Property(p => p.Name).HasMaxLength(100);
+            e.Property(p => p.Description).HasMaxLength(500);
+            e.HasIndex(p => p.ModuleKey);
+        });
+
+        b.Entity<Role>(e =>
+        {
+            e.ToTable("roles");
+            e.Property(r => r.Key).HasMaxLength(64);
+            e.Property(r => r.Name).HasMaxLength(100);
+            e.Property(r => r.Description).HasMaxLength(500);
+            e.HasIndex(r => r.Key).IsUnique();
+            e.HasMany(r => r.Permissions).WithOne().HasForeignKey(p => p.RoleId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<RolePermission>(e =>
+        {
+            e.ToTable("role_permissions");
+            e.HasKey(p => new { p.RoleId, p.PermissionKey });
+            // No foreign key to permissions: a module's permissions are written at start-up, after migrations.
+            e.Property(p => p.PermissionKey).HasMaxLength(128);
+        });
+
+        b.Entity<UserRole>(e =>
+        {
+            e.ToTable("user_roles");
+            e.HasIndex(r => new { r.UserId, r.RoleId, r.PlantId }).IsUnique().AreNullsDistinct(false);
+            e.HasOne(r => r.Role).WithMany().HasForeignKey(r => r.RoleId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(r => r.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Plant>().WithMany().HasForeignKey(r => r.PlantId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<UserDataScope>(e =>
+        {
+            e.ToTable("user_data_scopes");
+            e.Property(s => s.ModuleKey).HasMaxLength(64);
+            e.Property(s => s.ScopeType).HasMaxLength(64);
+            e.Property(s => s.ScopeValue).HasMaxLength(128);
+            e.HasIndex(s => new { s.UserId, s.ModuleKey, s.ScopeType, s.ScopeValue }).IsUnique();
+            e.HasOne<AppUser>().WithMany().HasForeignKey(s => s.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<UserSession>(e =>
+        {
+            e.ToTable("sessions");
+            e.Property(s => s.TokenHash).HasMaxLength(32);
+            e.HasIndex(s => s.TokenHash).IsUnique();
+            e.HasIndex(s => new { s.UserId, s.RevokedUtc });
+            e.Property(s => s.RevokeReason).HasMaxLength(64);
+            e.Property(s => s.IpAddress).HasMaxLength(64);
+            e.Property(s => s.UserAgent).HasMaxLength(512);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(s => s.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<StoredFile>(e =>
+        {
+            e.ToTable("stored_files");
+            e.Property(f => f.ModuleKey).HasMaxLength(64);
+            e.Property(f => f.OriginalName).HasMaxLength(255);
+            e.Property(f => f.StoredName).HasMaxLength(64);
+            e.Property(f => f.ContentType).HasMaxLength(128);
+            e.Property(f => f.Sha256).HasMaxLength(64);
+            e.Property(f => f.ScanStatus).HasMaxLength(32);
+            e.HasIndex(f => f.ModuleKey);
         });
     }
 }

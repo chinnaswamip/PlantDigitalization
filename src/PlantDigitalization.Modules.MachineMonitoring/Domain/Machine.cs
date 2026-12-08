@@ -4,7 +4,7 @@ namespace PlantDigitalization.Modules.MachineMonitoring.Domain;
 /// A machine fitted with a Tracium IoT controller. Its tower lamps are set up per
 /// machine: how many there are, what colour each is and what each one means.
 /// </summary>
-public sealed class Machine
+public sealed class Machine : PlantDigitalization.Platform.Contracts.IPlantOwned, PlantDigitalization.Platform.Contracts.ILineOwned
 {
     public Guid Id { get; set; } = Guid.CreateVersion7();
     public Guid PlantId { get; set; }

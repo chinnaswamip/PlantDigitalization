@@ -4,7 +4,6 @@ export interface Branding {
   productName: string;
   customer: { name: string; shortName: string; site: string; department: string; primaryColor: string; logoUrl: string | null };
   vendor: { name: string; legalSuffix: string; fullName: string; website: string; supportEmail: string; logoUrl: string | null };
-  version: string;
 }
 
 export interface PlantAccess {
@@ -14,8 +13,10 @@ export interface PlantAccess {
   timeZone: string;
   roles: string[];
   permissions: string[];
-  seesAllMachines: boolean;
 }
+
+/** A module the user may open, as the server computed it. */
+export interface LauncherModule { key: string; displayName: string; description: string; icon: string; route: string; sortOrder: number }
 
 export interface Me {
   id: string;
@@ -24,8 +25,12 @@ export interface Me {
   displayName: string;
   preferredLanguage: string;
   mustChangePassword: boolean;
+  lastSignInUtc: string | null;
   isSuperAdmin: boolean;
+  canAdminister: boolean;
   permissions: string[];
+  modules: LauncherModule[];
+  landing: { kind: 'home' | 'module' | 'no-modules'; route: string };
   plants: PlantAccess[];
 }
 
@@ -218,7 +223,12 @@ export interface AdminMachine {
   heartbeatTopic: string | null;
 }
 
-export interface RoleDefinition { key: string; name: string; description: string; globalScope: boolean; seesAllMachinesInScope: boolean; permissions: string[] }
+export interface Role {
+  id: string; key: string; name: string; description: string; isSystem: boolean; isActive: boolean; isGlobal: boolean;
+  requiresDataScope: boolean; idleTimeoutMinutes: number | null; absoluteTimeoutHours: number | null; permissions: string[]; holders: number;
+}
+
+export interface PermissionGroup { moduleKey: string; moduleName: string; permissions: { key: string; name: string; description: string }[] }
 
 export interface AdminUser {
   id: string;
@@ -229,10 +239,25 @@ export interface AdminUser {
   preferredLanguage: string;
   lastSignInUtc: string | null;
   createdUtc: string;
+  passwordChangedUtc: string | null;
   lockedOut: boolean;
   mustChangePassword: boolean;
-  roles: { roleKey: string; plantId: string | null }[];
-  machineIds: string[];
+  activeSessions: number;
+  roles: { roleId: string; roleKey: string; roleName: string; plantId: string | null }[];
+}
+
+export interface ScopeTypes { moduleKey: string; moduleName: string; types: string[] }
+export interface ScopeValue { value: string; label: string; plantId: string | null }
+export interface ScopeRule { moduleKey: string; type: string; value: string }
+
+export interface AdminModule {
+  key: string; displayName: string; description: string; icon: string; route: string; sortOrder: number;
+  isActive: boolean; isInstalled: boolean; updatedUtc: string; permissions: number;
+}
+
+export interface SessionRow {
+  id: string; userId?: string; userName?: string; displayName?: string; createdUtc: string; lastSeenUtc: string;
+  idleExpiresUtc?: string; absoluteExpiresUtc?: string; ipAddress: string | null; userAgent: string | null; current?: boolean;
 }
 
 export interface OrgPlant {
@@ -254,16 +279,18 @@ export interface AuditRow {
   plantId: string | null;
   details: string | null;
   ipAddress: string | null;
+  moduleKey: string | null;
+  userAgent: string | null;
+  correlationId: string | null;
 }
 
+/** Core (Administration) permissions. Each module keeps its own permission names in its folder. */
 export const Permissions = {
   UsersManage: 'platform.users.manage',
+  RolesManage: 'platform.roles.manage',
+  ScopesManage: 'platform.scopes.manage',
+  ModulesManage: 'platform.modules.manage',
+  SessionsManage: 'platform.sessions.manage',
   OrganisationManage: 'platform.organisation.manage',
   AuditView: 'platform.audit.view',
-  FloorView: 'monitoring.floor.view',
-  ReportsView: 'monitoring.reports.view',
-  ReportsExport: 'monitoring.reports.export',
-  HealthView: 'monitoring.health.view',
-  LayoutsManage: 'monitoring.layouts.manage',
-  MachinesManage: 'monitoring.machines.manage',
 } as const;

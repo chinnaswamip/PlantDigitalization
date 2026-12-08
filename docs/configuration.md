@@ -57,7 +57,14 @@ service folder as well, or point both at one file with `Secrets:File`.
 | `Mqtt` | `Host`, `Port`, `Username`, `UseTls`, `AllowUntrustedCertificate` | | `Port` 1883 for existing controllers, 8883 with `UseTls` |
 | `Ingestion` | `RunInApi` | false | true only for development or a very small site |
 | `Database` | `MigrateOnStartup` | true | set false where a DBA applies migrations |
-| `Auth` | `SessionHours` | 12 | sliding sign-in lifetime (wall tablets stay signed in) |
+| `Auth` | `IdleMinutes` / `AbsoluteHours` | 30 / 12 | default session timeouts; a role may set its own (Administration → Roles), the shortest set on a user's roles applies |
+| | `CookieName` | `__Host-pd.session` | session cookie. Keep the `__Host-` prefix; use a plain name only when the app shares a host with other apps under different paths |
+| | `MaxFailedAttempts` / `LockoutMinutes` | 5 / 15 | account lockout |
+| `RateLimits` | `LoginPerMinute`, `SensitivePerMinute`, `ApiPerMinute` | 10, 5, 600 | per address (sign-in, password reset) and per user (all API calls) |
+| `Portal` | `ActivateNewModules` | true | a newly installed module starts active; nobody can open it until granted a role with its permissions |
+| | `SampleModule` | false | the reference module; switch on only for development and training |
+| `Storage` | `Root` | `App_Data\files` | uploaded files, outside the web root; the app pool needs Modify, nothing needs Execute |
+| `Seed` | `TestUsers`, `Password` | off | Development only: test users for every launcher case (see README) |
 | `DataProtection` | `KeysPath` | `App_Data\keys` | cookie keys; DPAPI-protected on Windows |
 | `Logging` | `Path` | `logs` | daily rolling log files, 180 days kept |
 

@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The only core assembly a module may reference. Everything here is an interface or a small value type,
+    so a module can later be hosted on its own without taking the core with it.
+  -->
+  <PropertyGroup>
+    <RootNamespace>PlantDigitalization.Platform.Contracts</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
+  </ItemGroup>
+</Project>

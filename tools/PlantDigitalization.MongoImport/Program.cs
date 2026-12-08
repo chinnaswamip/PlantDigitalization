@@ -223,10 +223,11 @@ foreach (var doc in await mongo.GetCollection<BsonDocument>("Users").Find(Filter
 }
 if (!dryRun) await platform.SaveChangesAsync();
 
-async Task GrantAsync(AppUser u, string role, Guid? plantId)
+// Portal roles: the system roles have fixed ids (seeded by the PortalCore migration).
+async Task GrantAsync(AppUser u, Guid roleId, Guid? plantId)
 {
-    if (await platform.RoleAssignments.AnyAsync(a => a.UserId == u.Id && a.RoleKey == role && a.PlantId == plantId)) return;
-    platform.RoleAssignments.Add(new UserRoleAssignment { UserId = u.Id, RoleKey = role, PlantId = plantId, CreatedUtc = now });
+    if (await platform.PortalUserRoles.AnyAsync(a => a.UserId == u.Id && a.RoleId == roleId && a.PlantId == plantId)) return;
+    platform.PortalUserRoles.Add(new PlantDigitalization.Platform.Portal.UserRole { UserId = u.Id, RoleId = roleId, PlantId = plantId, CreatedUtc = now });
 }
 
 // --------------------------------------------------------------- access
@@ -245,17 +246,19 @@ foreach (var doc in await mongo.GetCollection<BsonDocument>("UserMachineAccess")
 
     if (isAdmin)
     {
-        await GrantAsync(u, Roles.PlantAdmin, plant.Id);
+        await GrantAsync(u, Roles.PlantAdminId, plant.Id);
         Console.WriteLine($"  access: {email} -> Plant Admin of {plant.Code}");
     }
     else
     {
-        await GrantAsync(u, Roles.Operator, plant.Id);
+        await GrantAsync(u, Roles.OperatorId, plant.Id);
         foreach (var n in numbers.Where(byNumber.ContainsKey))
         {
             var machineId = byNumber[n].Id;
-            if (!await monitoring.MachineAssignments.AnyAsync(a => a.UserId == u.Id && a.MachineId == machineId))
-                monitoring.MachineAssignments.Add(new UserMachineAssignment { UserId = u.Id, MachineId = machineId });
+            // The operator's machines are their data scope in Machine Monitoring.
+            var value = machineId.ToString();
+            if (!await platform.UserDataScopes.AnyAsync(a => a.UserId == u.Id && a.ModuleKey == "monitoring" && a.ScopeType == "machine" && a.ScopeValue == value))
+                platform.UserDataScopes.Add(new PlantDigitalization.Platform.Portal.UserDataScope { UserId = u.Id, ModuleKey = "monitoring", ScopeType = "machine", ScopeValue = value, CreatedUtc = now });
         }
         Console.WriteLine($"  access: {email} -> Operator of {plant.Code}, machines {string.Join(", ", numbers)}");
     }
@@ -265,7 +268,7 @@ if (opts.TryGetValue("super-admin", out var superAdmin))
 {
     if (usersByEmail.TryGetValue(superAdmin, out var su) || await platform.Users.FirstOrDefaultAsync(x => x.NormalizedUserName == superAdmin.ToUpperInvariant()) is { } su2 && (su = su2) is not null)
     {
-        await GrantAsync(su, Roles.SuperAdmin, null);
+        await GrantAsync(su, Roles.SuperAdminId, null);
         Console.WriteLine($"  access: {superAdmin} -> Super Admin");
     }
     else Console.WriteLine($"  access: --super-admin {superAdmin} not found");

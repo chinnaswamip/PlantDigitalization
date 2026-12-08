@@ -35,7 +35,16 @@ dotnet publish tools/PlantDigitalization.Secrets -c Release -o out/tools
 7. Enable **WebSockets** in IIS (Server Roles → Web Server → Application Development → WebSocket Protocol).
    SignalR falls back to long polling without it, but WebSockets is far lighter for many tablets.
 
-The first start applies migrations and creates the bootstrap Super Admin.
+8. Remove the framework banners IIS adds (the app already removes its own). In the site's `web.config`, inside `<system.webServer>`:
+   ```xml
+   <security><requestFiltering removeServerHeader="true" /></security>
+   <httpProtocol><customHeaders><remove name="X-Powered-By" /></customHeaders></httpProtocol>
+   ```
+9. Create the uploads folder (`Storage:Root`, outside the site folder). Give the application pool identity **Modify** on it and nobody **Execute**.
+
+The first start applies migrations, registers the modules (Machine Monitoring, and any others installed) and creates the
+bootstrap Super Admin. In production, set `Database:MigrateOnStartup` to `false` and apply migrations as the owner role
+(see `docs/security.md`). Module registration still runs at start-up: it is data, not schema.
 
 ## 4. Ingestion service
 

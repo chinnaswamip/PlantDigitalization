@@ -1,7 +1,6 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Npgsql;
 using PlantDigitalization.Modules.MachineMonitoring.Access;
 using PlantDigitalization.Modules.MachineMonitoring.Data;
 using PlantDigitalization.Modules.MachineMonitoring.Engine;
@@ -11,7 +10,7 @@ using PlantDigitalization.Modules.MachineMonitoring.Layouts;
 using PlantDigitalization.Modules.MachineMonitoring.Live;
 using PlantDigitalization.Modules.MachineMonitoring.Machines;
 using PlantDigitalization.Modules.MachineMonitoring.Reports;
-using PlantDigitalization.Platform;
+using PlantDigitalization.Platform.Contracts;
 
 namespace PlantDigitalization.Modules.MachineMonitoring;
 
@@ -25,7 +24,7 @@ public static class MachineMonitoringModule
         services.Configure<IngestionOptions>(config.GetSection(IngestionOptions.SectionName));
 
         services.AddDbContext<MonitoringDbContext>((sp, o) =>
-            o.UsePlantDatabase(sp.GetRequiredService<NpgsqlDataSource>(), MonitoringDbContext.Schema));
+            sp.GetRequiredService<IModuleDatabase>().Configure(o, MonitoringDbContext.Schema));
 
         services.TryAddSingleton<StateStore>();
         services.TryAddSingleton<PgNotificationListener>();

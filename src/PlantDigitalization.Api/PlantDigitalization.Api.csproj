@@ -16,6 +16,8 @@
   <ItemGroup>
     <ProjectReference Include="..\PlantDigitalization.Platform\PlantDigitalization.Platform.csproj" />
     <ProjectReference Include="..\PlantDigitalization.Modules.MachineMonitoring\PlantDigitalization.Modules.MachineMonitoring.csproj" />
+    <ProjectReference Include="..\PlantDigitalization.Modules.Sample\PlantDigitalization.Modules.Sample.csproj" />
+    <ProjectReference Include="..\PlantDigitalization.Platform.Contracts\PlantDigitalization.Platform.Contracts.csproj" />
   </ItemGroup>
   <ItemGroup>
     <!-- Customer and vendor logos. Replaced per installation; never compiled in. -->

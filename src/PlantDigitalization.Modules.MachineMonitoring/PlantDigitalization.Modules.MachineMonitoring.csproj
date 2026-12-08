@@ -8,9 +8,11 @@
   <ItemGroup>
     <PackageReference Include="MQTTnet" />
     <PackageReference Include="ClosedXML" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\PlantDigitalization.Platform\PlantDigitalization.Platform.csproj" />
+    <!-- A module references the contracts only, never the core itself (checked by an architecture test). -->
+    <ProjectReference Include="..\PlantDigitalization.Platform.Contracts\PlantDigitalization.Platform.Contracts.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="PlantDigitalization.Tests" />

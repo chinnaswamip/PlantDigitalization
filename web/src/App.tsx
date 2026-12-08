@@ -1,48 +1,53 @@
-import { Navigate, Route, Routes } from 'react-router';
+import { lazy, useEffect } from 'react';
+import { Route, Routes, useLocation, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { setForbiddenHandler } from './api/client';
 import { useSession } from './auth/Session';
 import { AppShell } from './components/AppShell';
-import { Permissions } from './api/types';
+import { ModuleBoundary } from './components/ModuleBoundary';
+import { webModules } from './modules/registry';
 import { ChangePasswordPage, LoginPage } from './pages/LoginPage';
-import { FloorPage } from './pages/FloorPage';
-import { ReportsPage } from './pages/ReportsPage';
-import { HealthPage } from './pages/HealthPage';
-import { UsersPage } from './pages/admin/UsersPage';
-import { MachinesPage } from './pages/admin/MachinesPage';
-import { LayoutsPage } from './pages/admin/LayoutsPage';
-import { OrganisationPage } from './pages/admin/OrganisationPage';
-import { AuditPage } from './pages/admin/AuditPage';
-import type { ReactElement } from 'react';
+import { HomePage } from './pages/HomePage';
+import { AccessDeniedPage, NoModulesPage, NotFoundPage } from './pages/StatusPages';
+import { ProfilePage } from './pages/ProfilePage';
 
-function Guard({ permission, children }: { permission: string; children: ReactElement }) {
-  const { can } = useSession();
-  return can(permission) ? children : <Navigate to="/" replace />;
-}
+// Administration is its own chunk too: only administrators download it.
+const AdminPages = lazy(() => import('./pages/admin/index'));
 
 export function App() {
   const { t } = useTranslation();
-  const { me, loading, can } = useSession();
+  const { me, loading } = useSession();
+  const navigate = useNavigate();
+  const location = useLocation();
 
-  if (loading) return <div className="boot">{t('app.loading')}</div>;
-  if (!me) return <LoginPage />;
+  // A page whose data the server refuses (403) shows the access-denied page, the same way in every module.
+  useEffect(() => setForbiddenHandler(() => navigate('/forbidden', { replace: true, state: { from: location.pathname } })), [navigate, location.pathname]);
+
+  if (loading) return <div className="boot">{t('app.loading', 'Loading…')}</div>;
+  if (!me) return <LoginPage returnUrl={location.pathname === '/' ? undefined : location.pathname + location.search} />;
   if (me.mustChangePassword) return <ChangePasswordPage />;
 
-  // The first page is the first module the user is allowed into.
-  const home = can(Permissions.FloorView) ? <FloorPage /> : can(Permissions.ReportsView) ? <Navigate to="/reports" replace />
-    : can(Permissions.UsersManage) ? <Navigate to="/admin/users" replace /> : <div className="panel empty">{t('app.noAccess')}</div>;
+  const knownKeys = new Set(Object.keys(webModules));
 
   return (
     <Routes>
       <Route element={<AppShell />}>
-        <Route index element={home} />
-        <Route path="reports" element={<Guard permission={Permissions.ReportsView}><ReportsPage /></Guard>} />
-        <Route path="health" element={<Guard permission={Permissions.HealthView}><HealthPage /></Guard>} />
-        <Route path="admin/users" element={<Guard permission={Permissions.UsersManage}><UsersPage /></Guard>} />
-        <Route path="admin/machines" element={<Guard permission={Permissions.MachinesManage}><MachinesPage /></Guard>} />
-        <Route path="admin/layouts" element={<Guard permission={Permissions.LayoutsManage}><LayoutsPage /></Guard>} />
-        <Route path="admin/organisation" element={<Guard permission={Permissions.OrganisationManage}><OrganisationPage /></Guard>} />
-        <Route path="admin/audit" element={<Guard permission={Permissions.AuditView}><AuditPage /></Guard>} />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route index element={<HomePage />} />
+        <Route path="no-modules" element={<NoModulesPage />} />
+        <Route path="forbidden" element={<AccessDeniedPage />} />
+        <Route path="profile" element={<ProfilePage />} />
+        <Route path="admin/*" element={me.canAdminister ? <AdminPages /> : <AccessDeniedPage />} />
+        {me.modules.map((m) => {
+          const web = webModules[m.key];
+          return web ? (
+            <Route key={m.key} path={`${m.key}/*`} element={<ModuleBoundary name={m.displayName}><web.Routes /></ModuleBoundary>} />
+          ) : null;
+        })}
+        {/* A module the user may not open: access denied, not "not found", so the answer is clear. */}
+        {[...knownKeys].filter((k) => !me.modules.some((m) => m.key === k)).map((k) => (
+          <Route key={k} path={`${k}/*`} element={<AccessDeniedPage />} />
+        ))}
+        <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
   );

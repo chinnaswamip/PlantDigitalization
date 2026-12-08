@@ -1,55 +1,8 @@
 using PlantDigitalization.Modules.MachineMonitoring.Domain;
 using PlantDigitalization.Modules.MachineMonitoring.Layouts;
-using PlantDigitalization.Platform.Access;
 using PlantDigitalization.Platform.Audit;
 
 namespace PlantDigitalization.Tests;
-
-public class AccessTests
-{
-    private static readonly Guid PlantA = Guid.NewGuid();
-    private static readonly Guid PlantB = Guid.NewGuid();
-    private static readonly Guid User = Guid.NewGuid();
-
-    private static UserRoleAssignment A(string role, Guid? plant) => new() { UserId = User, RoleKey = role, PlantId = plant };
-
-    [Fact]
-    public void Super_admin_gets_every_active_plant_with_every_permission()
-    {
-        var p = AccessService.Build(User, "su", new[] { A(Roles.SuperAdmin, null) }, new[] { PlantA, PlantB });
-        Assert.True(p.IsSuperAdmin);
-        Assert.Equal(2, p.Plants.Count);
-        Assert.All(Permissions.All, perm => Assert.True(p.Has(perm, PlantB)));
-    }
-
-    [Fact]
-    public void Operator_sees_only_assigned_machines_and_cannot_manage()
-    {
-        var p = AccessService.Build(User, "op", new[] { A(Roles.Operator, PlantA) }, new[] { PlantA });
-        var grant = Assert.Single(p.Plants);
-        Assert.False(grant.SeesAllMachines);
-        Assert.True(p.Has(Permissions.FloorView, PlantA));
-        Assert.False(p.Has(Permissions.ReportsView));
-        Assert.False(p.Has(Permissions.UsersManage));
-    }
-
-    [Fact]
-    public void Roles_are_per_plant()
-    {
-        var p = AccessService.Build(User, "mix", new[] { A(Roles.PlantAdmin, PlantA), A(Roles.Operator, PlantB) }, new[] { PlantA, PlantB });
-        Assert.True(p.Has(Permissions.LayoutsManage, PlantA));
-        Assert.False(p.Has(Permissions.LayoutsManage, PlantB));
-        Assert.True(p.For(PlantA)!.SeesAllMachines);
-        Assert.False(p.For(PlantB)!.SeesAllMachines);
-    }
-
-    [Fact]
-    public void Inactive_plants_grant_nothing()
-    {
-        var p = AccessService.Build(User, "x", new[] { A(Roles.Supervisor, PlantA) }, new[] { PlantB });
-        Assert.Empty(p.Plants);
-    }
-}
 
 public class AuditHashTests
 {

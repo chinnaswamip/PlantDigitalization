@@ -49,3 +49,6 @@ export function addDays(isoDate: string, days: number): string {
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 }
+
+/** The browser's own time zone, for dates that belong to no plant (sign-ins, sessions). */
+export const localZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
