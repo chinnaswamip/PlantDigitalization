@@ -42,6 +42,11 @@ public enum EmailMode
     Smtp,
     /// <summary>Written as .eml files to <see cref="EmailOptions.PickupDirectory"/> (development and testing).</summary>
     Pickup,
+    /// <summary>
+    /// Microsoft 365 through Microsoft Graph (sendMail) with an app token (client credentials). The sender is
+    /// <see cref="EmailOptions.FromAddress"/>; restrict the app to that mailbox with an Exchange application access policy.
+    /// </summary>
+    Graph,
 }
 
 /// <summary>Section "Email". The SMTP password belongs in the protected secrets file, never in appsettings.</summary>
@@ -56,10 +61,19 @@ public sealed class EmailOptions
     public string FromName { get; set; } = "Plant Digitalization";
     public string PickupDirectory { get; set; } = "";
     public SmtpSettings Smtp { get; set; } = new();
+    public OAuthSettings OAuth { get; set; } = new();
     public int PollSeconds { get; set; } = 15;
     public int MaxAttempts { get; set; } = 6;
     /// <summary>Run the background sender in this process (the API); off in other processes.</summary>
     public bool RunDispatcher { get; set; } = true;
+
+    /// <summary>Microsoft Entra app registration used for <see cref="EmailMode.Graph"/>. The secret belongs in the secrets store.</summary>
+    public sealed class OAuthSettings
+    {
+        public string TenantId { get; set; } = "";
+        public string ClientId { get; set; } = "";
+        public string ClientSecret { get; set; } = "";
+    }
 
     public sealed class SmtpSettings
     {
@@ -114,11 +128,20 @@ public interface IEmailTransport
     Task SendAsync(MimeMessage message, CancellationToken ct);
 }
 
-public sealed class EmailTransport(IOptions<EmailOptions> options) : IEmailTransport
+public sealed class EmailTransport(IOptions<EmailOptions> options, IHttpClientFactory http, TimeProvider clock) : IEmailTransport
 {
+    public const string HttpClientName = "email-graph";
+    private static readonly SemaphoreSlim TokenLock = new(1, 1);
+    private static (string Key, string Token, DateTime ExpiresUtc)? token;
+
     public async Task SendAsync(MimeMessage message, CancellationToken ct)
     {
         var o = options.Value;
+        if (o.Mode == EmailMode.Graph)
+        {
+            await SendGraphAsync(message, o, ct);
+            return;
+        }
         if (o.Mode == EmailMode.Pickup)
         {
             var dir = o.PickupDirectory.Length > 0 ? o.PickupDirectory : Path.Combine(AppContext.BaseDirectory, "mail-pickup");
@@ -137,6 +160,71 @@ public sealed class EmailTransport(IOptions<EmailOptions> options) : IEmailTrans
         if (o.Smtp.UserName.Length > 0) await smtp.AuthenticateAsync(o.Smtp.UserName, o.Smtp.Password, ct);
         await smtp.SendAsync(message, ct);
         await smtp.DisconnectAsync(true, ct);
+    }
+
+    /// <summary>POST /users/{sender}/sendMail with the message in MIME form (base64), as Microsoft Graph accepts it.</summary>
+    private async Task SendGraphAsync(MimeMessage message, EmailOptions o, CancellationToken ct)
+    {
+        if (o.OAuth.TenantId.Length == 0 || o.OAuth.ClientId.Length == 0 || o.OAuth.ClientSecret.Length == 0 || o.FromAddress.Length == 0)
+            throw new InvalidOperationException("Email:OAuth (TenantId, ClientId, ClientSecret) and Email:FromAddress must be set for Graph mode.");
+        var bearer = await TokenAsync(o, ct);
+        using var mime = new MemoryStream();
+        await message.WriteToAsync(mime, ct);
+        var client = http.CreateClient(HttpClientName);
+        using var req = new HttpRequestMessage(HttpMethod.Post, $"https://graph.microsoft.com/v1.0/users/{Uri.EscapeDataString(o.FromAddress)}/sendMail")
+        {
+            Content = new StringContent(Convert.ToBase64String(mime.ToArray()), System.Text.Encoding.ASCII, "text/plain"),
+        };
+        req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", bearer);
+        using var res = await client.SendAsync(req, ct);
+        if (res.StatusCode == System.Net.HttpStatusCode.Unauthorized) token = null;
+        if (!res.IsSuccessStatusCode) throw new InvalidOperationException($"Microsoft Graph refused the email ({(int)res.StatusCode}): {Short(await res.Content.ReadAsStringAsync(ct))}");
+    }
+
+    /// <summary>An app token for Graph (client credentials), cached until shortly before it expires. Never logged.</summary>
+    private async Task<string> TokenAsync(EmailOptions o, CancellationToken ct)
+    {
+        var key = o.OAuth.TenantId + "|" + o.OAuth.ClientId;
+        var now = clock.GetUtcNow().UtcDateTime;
+        if (token is { } t && t.Key == key && t.ExpiresUtc > now) return t.Token;
+        await TokenLock.WaitAsync(ct);
+        try
+        {
+            if (token is { } t2 && t2.Key == key && t2.ExpiresUtc > now) return t2.Token;
+            var client = http.CreateClient(HttpClientName);
+            using var res = await client.PostAsync($"https://login.microsoftonline.com/{Uri.EscapeDataString(o.OAuth.TenantId)}/oauth2/v2.0/token",
+                new FormUrlEncodedContent(new Dictionary<string, string>
+                {
+                    ["client_id"] = o.OAuth.ClientId, ["client_secret"] = o.OAuth.ClientSecret,
+                    ["scope"] = "https://graph.microsoft.com/.default", ["grant_type"] = "client_credentials",
+                }), ct);
+            var body = await res.Content.ReadAsStringAsync(ct);
+            if (!res.IsSuccessStatusCode) throw new InvalidOperationException($"Microsoft sign-in for email failed ({(int)res.StatusCode}): {Short(body)}");
+            using var doc = System.Text.Json.JsonDocument.Parse(body);
+            var access = doc.RootElement.GetProperty("access_token").GetString() ?? throw new InvalidOperationException("No access token returned.");
+            var seconds = doc.RootElement.TryGetProperty("expires_in", out var e) && e.TryGetInt32(out var x) ? x : 3600;
+            token = (key, access, now.AddSeconds(Math.Max(60, seconds - 300)));
+            return access;
+        }
+        finally { TokenLock.Release(); }
+    }
+
+    /// <summary>The error part of a Microsoft response, without tokens, trimmed for the email log.</summary>
+    private static string Short(string body)
+    {
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(body);
+            var r = doc.RootElement;
+            if (r.TryGetProperty("error", out var err))
+            {
+                if (err.ValueKind == System.Text.Json.JsonValueKind.Object)
+                    return $"{err.GetProperty("code").GetString()}: {(err.TryGetProperty("message", out var m) ? m.GetString() : "")}";
+                return $"{err.GetString()}: {(r.TryGetProperty("error_description", out var d) ? d.GetString()?.Split('\r', '\n')[0] : "")}";
+            }
+        }
+        catch (System.Text.Json.JsonException) { }
+        return body.Length > 300 ? body[..300] : body;
     }
 }
 

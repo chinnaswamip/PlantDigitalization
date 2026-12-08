@@ -63,6 +63,7 @@ public static class PlatformServiceCollectionExtensions
 
         services.Configure<Email.EmailOptions>(config.GetSection(Email.EmailOptions.SectionName));
         services.AddScoped<IEmailQueue, Email.EmailQueue>();
+        services.AddHttpClient(Email.EmailTransport.HttpClientName, c => c.Timeout = TimeSpan.FromSeconds(30));
         services.TryAddSingleton<Email.IEmailTransport, Email.EmailTransport>();
         return services;
     }
