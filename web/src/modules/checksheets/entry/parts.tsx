@@ -282,7 +282,7 @@ export const dmy = fmtD;
 /** The problem with one extra field's value, or null. */
 export function fieldIssue(f: Field, v: string): string | null {
   const x = v.trim();
-  if (!x) return f.isRequired ? `Enter ${f.label}.` : null;
+  if (!x) return f.isRequired ? `Enter ${f.label.replace(/\.$/, "")}.` : null;
   if (f.fieldType === 'number') {
     if (isNaN(+x)) return `${f.label}: enter a number.`;
     if ((f.minValue != null && +x < f.minValue) || (f.maxValue != null && +x > f.maxValue)) return `${f.label}: must be between ${f.minValue} and ${f.maxValue}${f.unit ? ' ' + f.unit : ''}.`;

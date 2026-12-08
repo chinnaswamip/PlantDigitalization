@@ -11,7 +11,7 @@ import { PageProvider, usePageState } from './page';
 import { EntryPage } from './entry/EntryPage';
 import { ApprovalsPage, MySubmissionsPage } from './approvals/Approvals';
 import { RecordDialogHost } from './approvals/RecordDialog';
-import { Pending } from './Pending';
+import { SettingsPage } from './settings/Settings';
 import { SheetPage } from './sheet/SheetPage';
 import { ReportPage, type ReportKey } from './reports/Reports';
 import { AnalyticsPage, DashboardPage } from './dashboard/Dashboard';
@@ -198,7 +198,7 @@ function Shell({ toastMsg }: { toastMsg: string | null }) {
               <Route path="dashboard" element={can(P.Dashboard) ? <DashboardPage /> : <Navigate to="/checksheets" replace />} />
               <Route path="analytics" element={can(P.Dashboard) ? <AnalyticsPage /> : <Navigate to="/checksheets" replace />} />
               {reports.map(([k]) => <Route key={k} path={k} element={can(P.View) ? <ReportPage key={k} report={k as ReportKey} /> : <Navigate to="/checksheets" replace />} />)}
-              <Route path="settings" element={<Pending title="Admin Settings" phase={5} />} />
+              <Route path="settings" element={can(P.Settings) ? <SettingsPage /> : <Navigate to="/checksheets" replace />} />
               <Route path="*" element={<Navigate to="." replace />} />
             </Routes>
           </div>

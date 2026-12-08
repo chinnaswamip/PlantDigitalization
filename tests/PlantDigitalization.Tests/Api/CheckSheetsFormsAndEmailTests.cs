@@ -293,3 +293,92 @@ public sealed class CheckSheetsFormsAndEmailTests(PortalApiFixture fx)
         Assert.Contains(fx.Mail.Sent, m => m.Subject == "Outbox test " + tag);
     }
 }
+
+/// <summary>Excel export, department settings and the monthly sign-off, through the real API.</summary>
+[Collection(PortalApiCollection.Name)]
+public sealed class CheckSheetsAdminAndExportTests(PortalApiFixture fx)
+{
+    private string Base => $"/api/checksheets/plants/{fx.PlantA}";
+
+    [Fact]
+    public async Task Excel_export_is_built_on_the_server_and_never_writes_formulas()
+    {
+        fx.RequireDb();
+        using var admin = await fx.SignInAsync(U.CsAdmin);
+        var r = await admin.PostAsync($"{Base}/export/xlsx", new
+        {
+            fileName = "Test_export",
+            sheets = new[] { new { name = "All Records", rows = new[] { new[] { "Date", "Value", "Note" }, new[] { "08-12-2026", "2.58", "=HYPERLINK(\"http://x\")" }, new[] { "09-12-2026", "-1.5", "+cmd" } } } },
+        });
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        Assert.Equal("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", r.Content.Headers.ContentType?.MediaType);
+        using var wb = new ClosedXML.Excel.XLWorkbook(await r.Content.ReadAsStreamAsync());
+        var ws = wb.Worksheet("All Records");
+        Assert.Equal(2.58, ws.Cell(2, 2).GetDouble(), 3);
+        Assert.False(ws.Cell(2, 3).HasFormula);
+        Assert.Equal("=HYPERLINK(\"http://x\")", ws.Cell(2, 3).GetString());
+        Assert.True(ws.Cell(2, 3).Style.IncludeQuotePrefix);
+        Assert.Equal(-1.5, ws.Cell(3, 2).GetDouble(), 3);
+        Assert.True(ws.Cell(3, 3).Style.IncludeQuotePrefix);
+        Assert.False(ws.Cell(3, 3).HasFormula);
+
+        // bad file name, and a user without the export permission
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsync($"{Base}/export/xlsx", new { fileName = "../x", sheets = new[] { new { name = "a", rows = new[] { new[] { "1" } } } } })).StatusCode);
+        using var op = await fx.SignInAsync(U.CsOperator);
+        Assert.Equal(HttpStatusCode.Forbidden, (await op.PostAsync($"{Base}/export/xlsx", new { fileName = "x", sheets = new[] { new { name = "a", rows = new[] { new[] { "1" } } } } })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Departments_can_be_deactivated_and_their_list_applied_to_operators()
+    {
+        fx.RequireDb();
+        using var admin = await fx.SignInAsync(U.CsAdmin);
+        var boot = await admin.GetJsonAsync<JsonElement>($"{Base}/bootstrap");
+        var ids = boot.GetProperty("templates").EnumerateArray().Take(3).Select(t => t.GetProperty("id").GetGuid()).ToArray();
+        var code = "T" + Guid.NewGuid().ToString("N")[..6].ToUpperInvariant();
+        var created = await admin.PostAsync($"{Base}/settings/departments", new { code, name = "Test dept " + code, headUserId = (Guid?)null, engineerName = "Eng", templateIds = ids, applyToOperators = false, isActive = true });
+        Assert.Equal(HttpStatusCode.OK, created.StatusCode);
+        var id = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+
+        // an operator in it, mapped to an overlapping list; applying the department's list replaces it
+        var opId = fx.UserId(U.CsOperator2);
+        using (var scope = fx.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CheckSheetsDbContext>();
+            var p = await db.UserProfiles.Include(x => x.Templates).FirstAsync(x => x.UserId == opId);
+            var before = (p.DepartmentId, p.Templates.Select(t => t.TemplateId).ToList());
+            p.DepartmentId = id; p.Templates.Clear(); p.Templates.Add(new PlantDigitalization.Modules.CheckSheets.Domain.UserTemplate { UserId = opId, TemplateId = ids[0] });
+            await db.SaveChangesAsync();
+            var put = await admin.PutAsync($"{Base}/settings/departments/{id}", new { code, name = "Test dept " + code, headUserId = (Guid?)null, engineerName = "Eng", templateIds = ids, applyToOperators = true, isActive = false });
+            Assert.Equal(HttpStatusCode.OK, put.StatusCode);
+            db.ChangeTracker.Clear();
+            p = await db.UserProfiles.Include(x => x.Templates).FirstAsync(x => x.UserId == opId);
+            Assert.Equal(ids.OrderBy(x => x), p.Templates.Select(t => t.TemplateId).OrderBy(x => x));
+            Assert.False((await db.Departments.FirstAsync(d => d.Id == id)).IsActive);
+            // restore the operator for the other tests
+            p.DepartmentId = before.DepartmentId; p.Templates.Clear(); await db.SaveChangesAsync();
+            p.Templates.AddRange(before.Item2.Select(t => new PlantDigitalization.Modules.CheckSheets.Domain.UserTemplate { UserId = opId, TemplateId = t }));
+            await db.SaveChangesAsync();
+        }
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"{Base}/settings/departments/{id}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Monthly_sign_off_is_saved_per_sheet_month_and_machine()
+    {
+        fx.RequireDb();
+        using var mgr = await fx.SignInAsync(U.CsManager);
+        var boot = await mgr.GetJsonAsync<JsonElement>($"{Base}/bootstrap");
+        var t = boot.GetProperty("templates").EnumerateArray().First(x => x.GetProperty("key").GetString() == "ivaf05");
+        var tid = t.GetProperty("id").GetGuid();
+        var put = await mgr.PutAsync($"{Base}/signoffs", new { templateId = tid, month = "2026-11", subject = "F4100801-M / 67", entries = new[] { new { role = "DEPT.MGR.", name = "Prakash Rao", date = "2026-11-30" } } });
+        Assert.Equal(HttpStatusCode.NoContent, put.StatusCode);
+        var got = await mgr.GetJsonAsync<JsonElement>($"{Base}/signoffs?templateId={tid}&month=2026-11");
+        var row = Assert.Single(got.EnumerateArray(), x => x.GetProperty("subject").GetString() == "F4100801-M / 67");
+        Assert.Equal("Prakash Rao", row.GetProperty("name").GetString());
+        // a box that is not on the form is refused; an operator cannot sign
+        Assert.Equal(HttpStatusCode.BadRequest, (await mgr.PutAsync($"{Base}/signoffs", new { templateId = tid, month = "2026-11", subject = "", entries = new[] { new { role = "CEO", name = "x", date = "2026-11-30" } } })).StatusCode);
+        using var op = await fx.SignInAsync(U.CsOperator);
+        Assert.NotEqual(HttpStatusCode.NoContent, (await op.PutAsync($"{Base}/signoffs", new { templateId = tid, month = "2026-11", subject = "", entries = new[] { new { role = "DEPT.MGR.", name = "x", date = "2026-11-30" } } })).StatusCode);
+    }
+}

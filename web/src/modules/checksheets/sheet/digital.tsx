@@ -60,16 +60,17 @@ const Notes = ({ t }: { t: PT }) => (t.notes.length ? <div className="note"><b>N
 
 export function MonthSubmissions({ subs, t }: { subs: PS[]; t: PT }) {
   if (!subs.length) return null;
+  const extra = uniq(subs.flatMap((s) => s.fields.map((f) => f.label)));
   return (
     <>
       <div className="panel-title" style={{ marginTop: 18, fontSize: 13 }}>Submissions this month ({subs.length}) — click a row for full details &amp; photos</div>
-      <div className="scroll-x" style={{ marginTop: 8 }}><table className="report" style={{ fontSize: 11 }}><thead><tr><th>Date</th>{t.shiftBased ? <th>Shift</th> : null}{t.hideItem ? null : <><th>Item</th><th>M/C</th></>}<th>Checked By</th>{t.spec ? <th>Readings</th> : null}<th>OK</th><th>NOK</th><th>Repaired</th>{t.production ? <th>Production</th> : null}<th>Photos</th><th>Approval</th></tr></thead>
+      <div className="scroll-x" style={{ marginTop: 8 }}><table className="report" style={{ fontSize: 11 }}><thead><tr><th>Date</th>{t.shiftBased ? <th>Shift</th> : null}{t.hideItem ? null : <><th>Item</th><th>M/C</th></>}<th>Checked By</th>{t.spec ? <th>Readings</th> : null}<th>OK</th><th>NOK</th><th>Repaired</th>{t.production ? <th>Production</th> : null}{extra.map((l) => <th key={l}>{l}</th>)}<th>Photos</th><th>Approval</th></tr></thead>
         <tbody>{subs.slice().reverse().map((s) => {
           const c = countRes(s); const bad = readingsOOS(s);
           return (
             <tr key={s.id} {...rowProps(s.id)}><td>{fmtD(s.date)}</td>{t.shiftBased ? <td>{s.shift}</td> : null}{t.hideItem ? null : <><td>{s.item || '—'}</td><td>{s.mc || '—'}{s.mcNo ? ' / ' + s.mcNo : ''}</td></>}<td>{who(s)}</td>
               {t.spec ? <td>{s.readings.map((v, i) => <Fragment key={i}>{i ? ', ' : ''}<span style={{ color: bad.includes(v) ? '#D0342C' : 'inherit', fontWeight: bad.includes(v) ? 800 : 400 }}>{v.toFixed(2)}</span></Fragment>)}</td> : null}
-              <td className="tick-ok">{c.ok}</td><td className={c.nok ? 'tick-nok' : ''}>{c.nok}</td><td>{c.rep}</td>{t.production ? <td>{s.production == null ? '—' : s.production}</td> : null}<td><Photos n={s.photos} /></td><td><Apv s={s.status} /></td></tr>
+              <td className="tick-ok">{c.ok}</td><td className={c.nok ? 'tick-nok' : ''}>{c.nok}</td><td>{c.rep}</td>{t.production ? <td>{s.production == null ? '—' : s.production}</td> : null}{extra.map((l) => <td key={l}>{s.fields.find((f) => f.label === l)?.value ?? ''}</td>)}<td><Photos n={s.photos} /></td><td><Apv s={s.status} /></td></tr>
           );
         })}</tbody></table></div>
     </>

@@ -195,8 +195,25 @@ erDiagram
 | 1 | Database design, migration, seeding of the 20 forms and masters; API for bootstrap, submissions (all five kinds), photos, approvals, sign-offs, admin settings; tests | **Done** |
 | 2 | Web: the approved shell (top menu, drawer, bottom tabs), Data Entry for every form kind, Approvals and My Submissions, record dialog with history and photos | **Done** |
 | 2b | Form versions, extra fields and the form builder's API; email notifications (platform outbox, approver / operator emails, daily reminder, settings, test email, log); email links open the record | **Done** |
-| 3 | Monthly sheets on the original paper forms (print / PDF) and on the standard layout for designed forms, digital view, sign-off | Next |
-| 4 | Dashboard, Analytical View, the 8 reports, CSV / Excel export | |
-| 5 | Admin Settings screens (users, departments, shifts, machines, notifications and email log, form builder); review on a 10–11" Android tablet; merge to `develop`, then `main` | |
+| 3 | Monthly sheets on the original paper forms (print / PDF) and on the standard layout for designed forms, digital view, sign-off | **Done** |
+| 4 | Dashboard, Analytical View, the 8 reports, CSV / Excel export | **Done** |
+| 5 | Admin Settings screens (users, departments, shifts, machines, notifications and email log, form builder); merge to `develop`, then `main` | **Done** — review on a real 10–11" Lenovo tablet still to do |
 
 **Email configuration (server):** section `Email` in appsettings: `Mode` (Disabled / Smtp / Pickup), `PortalBaseUrl` (for links), `FromAddress`, `FromName`, `Smtp:Host`, `Smtp:Port`, `Smtp:Security` (StartTls / SslOnConnect / None), `Smtp:UserName`. The SMTP password goes in the protected secrets file as `Email:Smtp:Password`. Until the customer's mail server details are set, emails wait in the outbox and are sent once email is switched on.
+
+
+## 4. Where the build follows the approved prototype, and where it deliberately does not
+
+The approved HTML was used as the reference for screens, flow and behaviour. Nothing was copied that would lower the
+security of the portal:
+
+| Prototype | In the portal | Why |
+|---|---|---|
+| Pages built as HTML strings (`innerHTML`) | React components; values are rendered as text. The fixed labels of the paper-form drawings pass a strict whitelist (span, b, small, br). | No HTML injection (XSS) from user data |
+| Scripts from CDNs (SheetJS, html2canvas, jsPDF) | None. Excel is built on the server (ClosedXML) with formula-injection protection; CSV in the browser; PDF through the browser's print window ("Save as PDF", A4 landscape) | The portal's Content-Security-Policy allows only its own scripts; the CDN SheetJS version has known vulnerabilities |
+| Data in the browser (session storage, "Backup") | PostgreSQL, server-side validation of every rule, audit log, approval guard | Real saving, one source of truth |
+| Users and passwords created in Admin Settings | Logins, passwords and roles in the portal's user administration (password policy, lockout, sessions); Check Sheets Admin Settings keeps shift, department, approver, sheet mapping and email opt-out | One identity system for every module |
+| Photos mandatory (before V12) | Optional, as V12; compressed in the browser, checked by content on the server | As approved |
+
+**Test data in development:** the development seed creates `checks.user` (operator), `checks.manager` (manager) and `checks.admin`
+(admin, also form designer). Emails are written as `.eml` files in development (`Email:Mode = Pickup`).

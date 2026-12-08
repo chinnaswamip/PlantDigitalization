@@ -124,7 +124,18 @@ public static class DevSeed
     public static async Task<Role> EnsureRoleAsync(PlatformDbContext db, string key, string name, string[] permissions, DateTime now)
     {
         var role = await db.PortalRoles.Include(r => r.Permissions).FirstOrDefaultAsync(r => r.Key == key);
-        if (role is not null) return role;
+        if (role is not null)
+        {
+            // development only: a seeded role picks up permissions added to its module since it was created
+            var missing = permissions.Where(p => role.Permissions.All(x => x.PermissionKey != p)).ToList();
+            if (missing.Count > 0)
+            {
+                role.Permissions.AddRange(missing.Select(p => new RolePermission { RoleId = role.Id, PermissionKey = p }));
+                role.UpdatedUtc = now;
+                await db.SaveChangesAsync();
+            }
+            return role;
+        }
         role = new Role { Key = key, Name = name, Description = "Created by the development seed.", CreatedUtc = now, UpdatedUtc = now };
         role.Permissions.AddRange(permissions.Select(p => new RolePermission { RoleId = role.Id, PermissionKey = p }));
         db.PortalRoles.Add(role);

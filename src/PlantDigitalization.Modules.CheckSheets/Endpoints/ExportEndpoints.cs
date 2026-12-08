@@ -20,7 +20,7 @@ public sealed record ExportInput(
 
 /// <summary>
 /// Excel export of what a page shows (the page sends its tables as rows of text). Built on the server with ClosedXML,
-/// so the browser loads no spreadsheet library. Text that Excel would run as a formula is stored with a leading apostrophe.
+/// so the browser loads no spreadsheet library. Text that Excel could run as a formula is stored as quote-prefixed text.
 /// </summary>
 public static class ExportEndpoints
 {
@@ -52,7 +52,12 @@ public static class ExportEndpoints
                         var cell = ws.Cell(r + 1, c + 1);
                         if (r > 0 && decimal.TryParse(v, NumberStyles.Number, CultureInfo.InvariantCulture, out var num) && v.Trim() == v && !v.StartsWith('+'))
                             cell.Value = num;
-                        else cell.Value = Safe(v);
+                        else
+                        {
+                            // text, never a formula: risky leading characters get Excel's quote prefix
+                            cell.Value = v;
+                            if (Risky(v)) cell.Style.IncludeQuotePrefix = true;
+                        }
                     }
                 if (s.Rows.Count > 0) ws.Row(1).Style.Font.Bold = true;
                 ws.Columns().AdjustToContents(1, Math.Min(s.Rows.Count, 300), 6, 60);
@@ -66,6 +71,6 @@ public static class ExportEndpoints
         }).RequirePermission(P.Export);
     }
 
-    /// <summary>Text starting with = + - @ (or tab / CR) is prefixed with an apostrophe so it can never act as a formula.</summary>
-    internal static string Safe(string v) => v.Length > 0 && "=+-@\t\r".Contains(v[0]) ? "'" + v : v;
+    /// <summary>Text starting with = + - @ (or tab / CR) could act as a formula in a spreadsheet.</summary>
+    internal static bool Risky(string v) => v.Length > 0 && v[0] is '=' or '+' or '-' or '@' or (char)9 or (char)13;
 }

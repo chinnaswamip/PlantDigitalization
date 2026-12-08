@@ -52,6 +52,7 @@ export interface Rec {
 export const P = {
   View: 'checksheets.sheets.view', Fill: 'checksheets.entries.create', Approve: 'checksheets.entries.approve',
   Dashboard: 'checksheets.dashboard.view', Settings: 'checksheets.settings.manage', Export: 'checksheets.reports.export',
+  FormDesign: 'checksheets.forms.manage',
 } as const;
 
 export const CATEGORIES = ['QUALITY', 'ATTRIBUTE', 'INSPECTION', 'BREAKDOWN', 'WASTE'] as const;

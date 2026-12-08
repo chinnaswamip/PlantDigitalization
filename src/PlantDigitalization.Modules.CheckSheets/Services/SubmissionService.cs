@@ -178,7 +178,7 @@ public sealed class SubmissionService(CheckSheetsDbContext db, IAuditWriter audi
             var v = given.GetValueOrDefault(f.Id, "");
             if (v.Length == 0)
             {
-                if (f.IsRequired) return ("fields", $"Enter {f.Label}.");
+                if (f.IsRequired) return ("fields", $"Enter {f.Label.TrimEnd('.')}.");
                 continue;
             }
             decimal? number = null;

@@ -38,7 +38,8 @@ public sealed record DepartmentInput(
     Guid? HeadUserId,
     [property: StringLength(100)] string? EngineerName,
     [property: MaxLength(200)] IReadOnlyList<Guid> TemplateIds,
-    bool ApplyToOperators);
+    bool ApplyToOperators,
+    bool IsActive = true);
 
 public sealed record MachineInput(
     [property: Required, StringLength(40)] string MachineType,
@@ -262,6 +263,7 @@ public static class CheckSheetSettingsEndpoints
         d.Name = input.Name.Trim();
         d.HeadUserId = input.HeadUserId;
         d.EngineerName = string.IsNullOrWhiteSpace(input.EngineerName) ? null : input.EngineerName.Trim();
+        d.IsActive = input.IsActive;
         d.Templates.RemoveAll(t => !templates.Contains(t.TemplateId));
         d.Templates.AddRange(templates.Where(t => d.Templates.All(x => x.TemplateId != t)).Select(t => new DepartmentTemplate { DepartmentId = d.Id, TemplateId = t }));
 
@@ -271,13 +273,13 @@ public static class CheckSheetSettingsEndpoints
             foreach (var p in profiles)
             {
                 p.AllSheets = false;
-                p.Templates.Clear();
-                p.Templates.AddRange(templates.Select(t => new UserTemplate { UserId = p.UserId, TemplateId = t }));
+                p.Templates.RemoveAll(t => !templates.Contains(t.TemplateId));
+                p.Templates.AddRange(templates.Where(t => p.Templates.All(x => x.TemplateId != t)).Select(t => new UserTemplate { UserId = p.UserId, TemplateId = t }));
             }
         }
         await db.SaveChangesAsync(ct);
         await audit.WriteAsync(CheckSheetsModule.Key, "checksheets.department.saved", "department", d.Id.ToString(), plantId,
-            new { d.Code, d.Name, d.HeadUserId, d.EngineerName, sheets = templates.Count, input.ApplyToOperators }, ct);
+            new { d.Code, d.Name, d.HeadUserId, d.EngineerName, d.IsActive, sheets = templates.Count, input.ApplyToOperators }, ct);
         return Results.Ok(new { d.Id });
     }
 
