@@ -19,7 +19,16 @@ public sealed record ProfileInput(
     [property: StringLength(100)] string? EngineerName,
     Guid? ApproverUserId,
     bool AllSheets,
-    [property: MaxLength(200)] IReadOnlyList<Guid>? TemplateIds);
+    [property: MaxLength(200)] IReadOnlyList<Guid>? TemplateIds,
+    bool ReceiveEmails = true);
+
+public sealed record NotificationInput(
+    bool OnSubmitted,
+    bool OnSentBack,
+    bool OnApproved,
+    bool ReminderEnabled,
+    [property: Range(1, 720)] int ReminderAfterHours,
+    TimeOnly ReminderTime);
 
 public sealed record ShiftInput([property: Required, StringLength(4)] string Code, TimeOnly Start, TimeOnly End);
 
@@ -67,10 +76,10 @@ public static class CheckSheetSettingsEndpoints
                     var role = x.Can.Contains(P.Settings) ? "admin" : x.Can.Contains(P.Approve) ? "manager" : "operator";
                     return new
                     {
-                        x.User.Id, x.User.UserName, x.User.DisplayName, x.User.IsActive, Role = role,
+                        x.User.Id, x.User.UserName, x.User.DisplayName, x.User.IsActive, HasEmail = !string.IsNullOrEmpty(x.User.Email), Role = role,
                         Profile = p is null ? null : new
                         {
-                            p.EmployeeId, p.Designation, p.DepartmentId, p.ShiftCode, p.EngineerName, p.ApproverUserId, p.AllSheets,
+                            p.EmployeeId, p.Designation, p.DepartmentId, p.ShiftCode, p.EngineerName, p.ApproverUserId, p.AllSheets, p.ReceiveEmails,
                             TemplateIds = p.Templates.Select(t => t.TemplateId),
                         },
                     };
@@ -107,7 +116,7 @@ public static class CheckSheetSettingsEndpoints
             if (known.Count != templates.Count) return ModuleResults.Invalid("templateIds", "Unknown check sheet.");
 
             var p = await db.UserProfiles.Include(x => x.Templates).FirstOrDefaultAsync(x => x.UserId == userId, ct);
-            var before = p is null ? null : new { p.EmployeeId, p.Designation, p.DepartmentId, p.ShiftCode, p.EngineerName, p.ApproverUserId, p.AllSheets, sheets = p.Templates.Count };
+            var before = p is null ? null : new { p.EmployeeId, p.Designation, p.DepartmentId, p.ShiftCode, p.EngineerName, p.ApproverUserId, p.AllSheets, p.ReceiveEmails, sheets = p.Templates.Count };
             if (p is null) { p = new UserProfile { UserId = userId, PlantId = plantId }; db.UserProfiles.Add(p); }
             else if (p.PlantId != plantId) return ModuleResults.Invalid("userId", "This user's check-sheet profile belongs to another plant.");
             p.EmployeeId = string.IsNullOrEmpty(empId) ? null : empId;
@@ -117,14 +126,68 @@ public static class CheckSheetSettingsEndpoints
             p.EngineerName = string.IsNullOrWhiteSpace(input.EngineerName) ? null : input.EngineerName.Trim();
             p.ApproverUserId = input.ApproverUserId;
             p.AllSheets = input.AllSheets;
+            p.ReceiveEmails = input.ReceiveEmails;
             p.UpdatedUtc = clock.GetUtcNow().UtcDateTime;
             p.UpdatedBy = me.UserId;
             p.Templates.RemoveAll(t => !templates.Contains(t.TemplateId));
             p.Templates.AddRange(templates.Where(id => p.Templates.All(t => t.TemplateId != id)).Select(id => new UserTemplate { UserId = userId, TemplateId = id }));
             await db.SaveChangesAsync(ct);
             await audit.WriteAsync(CheckSheetsModule.Key, "checksheets.user-profile.saved", "user", userId.ToString(), plantId,
-                new { before, after = new { p.EmployeeId, p.Designation, p.DepartmentId, p.ShiftCode, p.EngineerName, p.ApproverUserId, p.AllSheets, sheets = templates.Count } }, ct);
+                new { before, after = new { p.EmployeeId, p.Designation, p.DepartmentId, p.ShiftCode, p.EngineerName, p.ApproverUserId, p.AllSheets, p.ReceiveEmails, sheets = templates.Count } }, ct);
             return Results.NoContent();
+        }).RequirePermission(P.Settings);
+
+        // ------------------------------------------------------------------ email notifications
+        s.MapGet("/notifications", async (Guid plantId, CheckSheetContext ctx, CheckSheetNotifier notify, IEmailQueue email, HttpContext http) =>
+        {
+            var me = await ctx.ForPlantAsync(plantId, http.RequestAborted);
+            if (me is null || !me.Can(P.Settings)) return Denied();
+            var x = await notify.SettingsAsync(plantId, http.RequestAborted);
+            return Results.Ok(new
+            {
+                x.OnSubmitted, x.OnSentBack, x.OnApproved, x.ReminderEnabled, x.ReminderAfterHours, ReminderTime = x.ReminderTime.ToString("HH:mm"),
+                x.LastReminderDate, EmailConfigured = email.IsConfigured, LinksConfigured = email.Link("checksheets") is not null,
+            });
+        }).RequirePermission(P.Settings);
+
+        s.MapPut("/notifications", async (Guid plantId, NotificationInput input, CheckSheetContext ctx, CheckSheetsDbContext db, IAuditWriter audit,
+            TimeProvider clock, HttpContext http) =>
+        {
+            var me = await ctx.ForPlantAsync(plantId, http.RequestAborted);
+            if (me is null || !me.Can(P.Settings)) return Denied();
+            var ct = http.RequestAborted;
+            var x = await db.NotificationSettings.FirstOrDefaultAsync(n => n.PlantId == plantId, ct);
+            if (x is null) { x = new NotificationSettings { PlantId = plantId }; db.NotificationSettings.Add(x); }
+            var before = new { x.OnSubmitted, x.OnSentBack, x.OnApproved, x.ReminderEnabled, x.ReminderAfterHours, x.ReminderTime };
+            x.OnSubmitted = input.OnSubmitted;
+            x.OnSentBack = input.OnSentBack;
+            x.OnApproved = input.OnApproved;
+            x.ReminderEnabled = input.ReminderEnabled;
+            x.ReminderAfterHours = input.ReminderAfterHours;
+            x.ReminderTime = input.ReminderTime;
+            x.UpdatedUtc = clock.GetUtcNow().UtcDateTime;
+            x.UpdatedBy = me.UserId;
+            await db.SaveChangesAsync(ct);
+            await audit.WriteAsync(CheckSheetsModule.Key, "checksheets.notifications.saved", "plant", plantId.ToString(), plantId, new { before, after = input }, ct);
+            return Results.NoContent();
+        }).RequirePermission(P.Settings);
+
+        // a test email to the signed-in admin's own address
+        s.MapPost("/notifications/test", async (Guid plantId, CheckSheetContext ctx, CheckSheetNotifier notify, IUserDirectory users, HttpContext http) =>
+        {
+            var me = await ctx.ForPlantAsync(plantId, http.RequestAborted);
+            if (me is null || !me.Can(P.Settings)) return Denied();
+            var u = (await users.FindAsync(new[] { me.UserId }, http.RequestAborted)).FirstOrDefault();
+            if (u?.Email is not { Length: > 3 } to) return ModuleResults.Invalid("email", "Your user has no email address. Add it in the portal's user administration first.");
+            await notify.TestAsync(to, me.Name, plantId, http.RequestAborted);
+            return Results.Ok(new { To = to });
+        }).RequirePermission(P.Settings);
+
+        s.MapGet("/notifications/log", async (Guid plantId, CheckSheetContext ctx, IEmailQueue email, HttpContext http) =>
+        {
+            var me = await ctx.ForPlantAsync(plantId, http.RequestAborted);
+            if (me is null || !me.Can(P.Settings)) return Denied();
+            return Results.Ok(await email.RecentAsync(CheckSheetsModule.Key, plantId, 100, http.RequestAborted));
         }).RequirePermission(P.Settings);
 
         s.MapPut("/shifts", async (Guid plantId, IReadOnlyList<ShiftInput> input, CheckSheetContext ctx, CheckSheetsDbContext db, IAuditWriter audit, HttpContext http) =>

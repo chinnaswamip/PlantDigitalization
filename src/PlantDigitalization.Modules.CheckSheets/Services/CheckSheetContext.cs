@@ -42,7 +42,7 @@ public sealed class CheckSheetContext(CheckSheetsDbContext db, ICurrentAccess cu
             : await db.Departments.AsNoTracking().Include(x => x.Templates).Where(x => x.PlantId == plantId && x.IsActive).OrderBy(x => x.SortOrder).FirstOrDefaultAsync(ct);
 
         // Sheets: operators are limited to their mapping (or their department's sheets); everyone else sees the department's sheets.
-        var all = await db.Templates.AsNoTracking().Where(t => t.IsActive).Select(t => t.Id).ToListAsync(ct);
+        var all = await db.Templates.AsNoTracking().Where(t => t.IsActive && t.Versions.Any(v => v.Status == VersionStatuses.Published)).Select(t => t.Id).ToListAsync(ct);
         IEnumerable<Guid> ids = dept is null ? all : dept.Templates.Select(t => t.TemplateId);
         var operatorOnly = access.Has(CheckSheetPermissions.Fill, plantId) && !access.Has(CheckSheetPermissions.Approve, plantId) && !access.Has(CheckSheetPermissions.Settings, plantId);
         if (operatorOnly && profile is { AllSheets: false } && profile.Templates.Count > 0)

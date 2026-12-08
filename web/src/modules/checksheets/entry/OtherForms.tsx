@@ -19,7 +19,7 @@ function useSubmit(t: Tpl) {
   const post = async (body: Record<string, unknown>, photos: Pending[]) => {
     const r = await api.post<{ id: string; approverName: string | null }>(`${cs.base}/submissions`, {
       templateId: t.id, shift: null, item: null, machineId: null, machineNo: null, checkedBy: null, engineer: null, e1Sign: null, lineIncharge: null,
-      production: null, remarks: null, responses: null, readings: null, slider: null, breakdown: null, waste: null, ...body,
+      production: null, remarks: null, responses: null, readings: null, slider: null, breakdown: null, waste: null, templateVersionId: t.versionId, ...body,
     });
     if (photos.length) await cs.uploadPhotos(r.id, photos.map((p) => p.file));
     await loadRecent();

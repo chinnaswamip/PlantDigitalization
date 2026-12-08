@@ -28,7 +28,7 @@ public interface IOrganisationDirectory
 }
 
 /// <summary>A portal user as modules see it.</summary>
-public sealed record UserInfo(Guid Id, string UserName, string DisplayName, bool IsActive);
+public sealed record UserInfo(Guid Id, string UserName, string DisplayName, bool IsActive, string? Email = null);
 
 /// <summary>Read access to portal users: names for display, and who holds a permission (approver pickers, user lists).</summary>
 public interface IUserDirectory

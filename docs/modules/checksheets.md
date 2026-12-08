@@ -102,16 +102,20 @@ Each quality sheet has:
 ```mermaid
 erDiagram
     categories ||--o{ templates : groups
-    templates ||--o| template_specs : measures
-    templates ||--o{ template_sections : has
+    templates ||--o{ template_versions : "revised as"
+    template_versions ||--o| template_specs : measures
+    template_versions ||--o{ template_sections : has
     template_sections ||--o{ template_points : has
-    templates ||--o{ template_notes : notes
-    templates ||--o{ template_signoff_roles : "sign boxes"
+    template_versions ||--o{ template_fields : "extra fields"
+    template_versions ||--o{ template_notes : notes
+    template_versions ||--o{ template_signoff_roles : "sign boxes"
     departments ||--o{ department_templates : uses
     templates ||--o{ department_templates : in
     departments ||--o{ user_profiles : employs
     user_profiles ||--o{ user_templates : "mapped sheets"
     templates ||--o{ submissions : "filled as"
+    template_versions ||--o{ submissions : "filled on"
+    submissions ||--o{ submission_field_values : "field answers"
     machines ||--o{ submissions : on
     departments ||--o{ submissions : of
     submissions ||--o{ submission_responses : answers
@@ -132,8 +136,10 @@ erDiagram
 | Table | Holds |
 |---|---|
 | `categories` | QUALITY, ATTRIBUTE, INSPECTION, BREAKDOWN, WASTE (menu groups, icons, order) |
-| `templates` | One row per form: stable key (`ivaf05`), doc code, w.e.f., title, name, category, form kind (`grid`, `five_s`, `slider`, `breakdown`, `waste`), and the layout flags of the approved portal (shift-based, symbol mode, checked-by, production, E1 sign, line incharge, item row, separate M/C No., …) |
-| `template_specs` | Measured characteristic: nominal, + / − tolerance, scale min/max, step, unit. Min and max are derived. |
+| `templates` | One row per form, its stable identity: key (`ivaf05`), category, form kind (`grid`, `five_s`, `slider`, `breakdown`, `waste`), menu order, active. Departments and users are mapped to the form. |
+| `template_versions` | One row per revision of a form: version no., status (draft / published / retired, at most one published per form), doc code, w.e.f., title, name, the layout flags of the approved portal (shift-based, symbol mode, checked-by, production, E1 sign, line incharge, item row, separate M/C No., …), print layout (`paper:<key>` for the 20 approved paper forms, `standard` for designed forms), change note, who created and published it. A published version is never edited. |
+| `template_specs` | Measured characteristic of a version: nominal, + / − tolerance, scale min/max, step, unit. Min and max are derived. |
+| `template_fields` | Extra header / footer fields of a version (Lot No., Die No., temperature …): key (stable across versions), label, type (text, number, date, time, select, person, machine, item), required, choices, unit, limits |
 | `template_sections`, `template_points` | Sections (operators, engineering, E1 & above, 5S areas, slider points) and their points: frequency (daily / weekly / monthly), check or number with limits, second-language name |
 | `template_notes`, `template_signoff_roles` | The printed notes and monthly sign-off boxes |
 | `reasons` | ✗ reasons (`nok`) and out-of-standard reasons (`oos`); "Other" needs details |
@@ -148,24 +154,34 @@ erDiagram
 | `shifts` | A, B, C with start/end times and symbols √ ○ △ |
 | `machines` | M/C type, M/C Sr. No., type (CLOSE DEVELOP / OPEN DEVELOP / MODULE); code shown as "F4100801-M / 67" |
 | `items` | 3VS … 08VS C/O/M |
-| `user_profiles` | Per portal user: employee ID, designation, department, shift (null = General), engineer, approver, "all department sheets" |
+| `user_profiles` | Per portal user: employee ID, designation, department, shift (null = General), engineer, approver, "all department sheets", receives emails |
 | `user_templates` | Operator sheet mapping |
+| `notification_settings` | Per plant: which emails are sent (submitted / resubmitted → approver, sent back → operator, approved → operator), daily reminder on/off, after how many hours, at what time, last day sent |
 
 **Transactions:**
 
 | Table | Holds |
 |---|---|
-| `submissions` | One filled form. Record no. (sequence, shown CS-000123), plant, department, template, kind, date, shift, item, machine (id and text as written), M/C No., checked by, engineer, E1 sign, line incharge, production, remarks, submitted by, approver (id and name), status, decision (by, at, remark), row version |
+| `submissions` | One filled form. Record no. (sequence, shown CS-000123), plant, department, form and the exact version it was filled on, kind, date, shift, item, machine (id and text as written), M/C No., checked by, engineer, E1 sign, line incharge, production, remarks, submitted by, approver (id and name), status, decision (by, at, remark), row version |
 | `submission_responses` | One answer per point (two on the slider: operator and line incharge). Point id, and section and point name as written, frequency, type, result (ok / nok / na), value, remark, reason, details. |
 | `submission_readings` | Samples: value, status (ok / above / below), reason, remarks |
 | `submission_photos` | Stored files of the portal's secure upload service. Images only, checked by content. |
 | `submission_history` | Submitted, approved, sent back, resubmitted: who, when, remark |
 | `slider_details`, `breakdown_details`, `breakdown_problems`, `waste_quantities` | Kind-specific values |
+| `submission_field_values` | Answers to the version's extra fields; key and label kept as they were when filled; numbers also stored as numbers for reports |
 | `monthly_signoffs` | Per sheet, month and subject (machine, or item on the waste record): role box, name, date, who entered it |
+
+**Platform table used by the module:** `platform.email_outbox`. Every email any module sends: recipients, subject, HTML and text body, module, kind, record, status (queued / sending / sent / failed), attempts, next attempt, last error. A background sender in the API sends it through SMTP (or writes `.eml` files in development). It retries with growing delays (1, 5, 15, 60, 240 min) and is safe with several servers. The rows stay as the email log.
+
+**Designed for hundreds of forms:**
+- Forms are rows, not tables. A new form is new rows in `templates` / `template_versions` / sections / points / fields, made in Admin Settings ▸ Forms (permission `checksheets.forms.manage`). It needs no code, migration or deployment.
+- Every record points to the version it was filled on, and copies point names, section titles and field labels. When a form is revised, old records, monthly sheets and reports still show exactly what was filled.
+- Data entry, approvals, emails and reports work from the definition, so a designed form gets all of them. It prints on the standard layout generated from its definition; the 20 approved forms keep their exact paper layouts.
+- Slider change, machine breakdown and daily waste are registers with their own fields and reports. They keep their dedicated tables and cannot be created from the builder.
 
 **Design notes:**
 - **Names stay as written.** Names on a sheet (checked by, engineer …) are stored as text, and point names are copied into each answer, so a sheet prints the same years later even after a master changes.
-- **Seeding.** All 20 forms and the global masters are added at start-up when missing, and never overwrite later edits. Plant masters (VS Assembly, shifts, the 33-machine master, items) are added for plants listed in `CheckSheets:SeedPlants`.
+- **Seeding.** All 20 forms (as published version 1, sharing the form's id) and the global masters are added at start-up when missing, and never overwrite later edits. Plant masters (VS Assembly, shifts, the 33-machine master, items) are added for plants listed in `CheckSheets:SeedPlants`.
 - **Scope.**
   - Reads go through the `sheets.view` data scope: the plant, plus optional department or own rules.
   - Approvals go through the approver rule.
@@ -178,6 +194,9 @@ erDiagram
 |---|---|---|
 | 1 | Database design, migration, seeding of the 20 forms and masters; API for bootstrap, submissions (all five kinds), photos, approvals, sign-offs, admin settings; tests | **Done** |
 | 2 | Web: the approved shell (top menu, drawer, bottom tabs), Data Entry for every form kind, Approvals and My Submissions, record dialog with history and photos | **Done** |
-| 3 | Monthly sheets on the original paper forms (print / PDF), digital view, sign-off | Next |
+| 2b | Form versions, extra fields and the form builder's API; email notifications (platform outbox, approver / operator emails, daily reminder, settings, test email, log); email links open the record | **Done** |
+| 3 | Monthly sheets on the original paper forms (print / PDF) and on the standard layout for designed forms, digital view, sign-off | Next |
 | 4 | Dashboard, Analytical View, the 8 reports, CSV / Excel export | |
-| 5 | Admin Settings screens; review on a 10–11" Android tablet; merge to `develop`, then `main` | |
+| 5 | Admin Settings screens (users, departments, shifts, machines, notifications and email log, form builder); review on a 10–11" Android tablet; merge to `develop`, then `main` | |
+
+**Email configuration (server):** section `Email` in appsettings: `Mode` (Disabled / Smtp / Pickup), `PortalBaseUrl` (for links), `FromAddress`, `FromName`, `Smtp:Host`, `Smtp:Port`, `Smtp:Security` (StartTls / SslOnConnect / None), `Smtp:UserName`. The SMTP password goes in the protected secrets file as `Email:Smtp:Password`. Until the customer's mail server details are set, emails wait in the outbox and are sent once email is switched on.

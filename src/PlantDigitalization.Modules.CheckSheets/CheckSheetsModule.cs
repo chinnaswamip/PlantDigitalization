@@ -31,6 +31,10 @@ public sealed class CheckSheetsModule : IPortalModule
         services.AddDbContext<CheckSheetsDbContext>((sp, o) => sp.GetRequiredService<IModuleDatabase>().Configure(o, CheckSheetsDbContext.Schema));
         services.AddScoped<CheckSheetContext>();
         services.AddScoped<SubmissionService>();
+        services.AddScoped<CheckSheetNotifier>();
+        services.AddScoped<FormService>();
+        services.AddScoped<ReminderJob>();
+        services.AddHostedService<ReminderService>();
     }
 
     public void MapEndpoints(RouteGroupBuilder api) => CheckSheetEndpoints.Map(api);
@@ -63,6 +67,9 @@ public sealed class CheckSheetsOptions
 
     /// <summary>Plant codes that get the standard masters (department, shifts, machines, items) when they have none.</summary>
     public List<string> SeedPlants { get; set; } = new();
+
+    /// <summary>Send the daily "waiting for your approval" reminders from this process.</summary>
+    public bool RunReminders { get; set; } = true;
 }
 
 /// <summary>
@@ -78,6 +85,8 @@ public static class CheckSheetPermissions
     public const string Dashboard = "checksheets.dashboard.view";
     public const string Settings = "checksheets.settings.manage";
     public const string Export = "checksheets.reports.export";
+    /// <summary>Design forms (new forms, new versions, publish). Forms are shared by every plant.</summary>
+    public const string FormDesign = "checksheets.forms.manage";
 
     /// <summary>Module scope type: departments of the plant.</summary>
     public const string DepartmentScope = "department";
@@ -90,5 +99,6 @@ public static class CheckSheetPermissions
         new PermissionInfo(Dashboard, "Dashboard & analytics", "Dashboard and Analytical View"),
         new PermissionInfo(Settings, "Check sheet admin settings", "Users' shift, department and sheet mapping; shifts; departments; masters"),
         new PermissionInfo(Export, "Export & print", "Export reports to CSV / Excel and print or download sheets"),
+        new PermissionInfo(FormDesign, "Design check sheet forms", "Create forms and new versions of forms, and publish them (applies to every plant)"),
     };
 }

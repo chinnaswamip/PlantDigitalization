@@ -18,6 +18,8 @@ public sealed class CheckSheetsDbContext(DbContextOptions<CheckSheetsDbContext> 
     // masters
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Template> Templates => Set<Template>();
+    public DbSet<TemplateVersion> TemplateVersions => Set<TemplateVersion>();
+    public DbSet<TemplateField> TemplateFields => Set<TemplateField>();
     public DbSet<TemplateSpec> TemplateSpecs => Set<TemplateSpec>();
     public DbSet<TemplateSection> TemplateSections => Set<TemplateSection>();
     public DbSet<TemplatePoint> TemplatePoints => Set<TemplatePoint>();
@@ -33,6 +35,7 @@ public sealed class CheckSheetsDbContext(DbContextOptions<CheckSheetsDbContext> 
     public DbSet<Item> Items => Set<Item>();
     public DbSet<UserProfile> UserProfiles => Set<UserProfile>();
     public DbSet<UserTemplate> UserTemplates => Set<UserTemplate>();
+    public DbSet<NotificationSettings> NotificationSettings => Set<NotificationSettings>();
 
     // transactions
     public DbSet<Submission> Submissions => Set<Submission>();
@@ -44,6 +47,7 @@ public sealed class CheckSheetsDbContext(DbContextOptions<CheckSheetsDbContext> 
     public DbSet<BreakdownDetail> BreakdownDetails => Set<BreakdownDetail>();
     public DbSet<BreakdownProblem> BreakdownProblems => Set<BreakdownProblem>();
     public DbSet<WasteQuantity> WasteQuantities => Set<WasteQuantity>();
+    public DbSet<SubmissionFieldValue> FieldValues => Set<SubmissionFieldValue>();
     public DbSet<MonthlySignoff> Signoffs => Set<MonthlySignoff>();
 
     protected override void OnModelCreating(ModelBuilder b)
@@ -65,29 +69,55 @@ public sealed class CheckSheetsDbContext(DbContextOptions<CheckSheetsDbContext> 
         {
             e.ToTable("templates");
             e.Property(x => x.Key).HasMaxLength(40);
+            e.Property(x => x.CategoryCode).HasMaxLength(32);
+            e.Property(x => x.FormKind).HasMaxLength(16);
+            e.HasIndex(x => x.Key).IsUnique();
+            e.HasOne<Category>().WithMany().HasForeignKey(x => x.CategoryCode).OnDelete(DeleteBehavior.Restrict);
+            e.HasMany(x => x.Versions).WithOne(x => x.Template).HasForeignKey(x => x.TemplateId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<TemplateVersion>(e =>
+        {
+            e.ToTable("template_versions");
+            e.Property(x => x.Status).HasMaxLength(12);
             e.Property(x => x.DocCode).HasMaxLength(40);
             e.Property(x => x.Title).HasMaxLength(300);
             e.Property(x => x.Name).HasMaxLength(200);
-            e.Property(x => x.CategoryCode).HasMaxLength(32);
-            e.Property(x => x.FormKind).HasMaxLength(16);
             e.Property(x => x.PrintedDepartment).HasMaxLength(100);
             e.Property(x => x.DefaultItem).HasMaxLength(40);
             e.Property(x => x.DefaultMachine).HasMaxLength(60);
             e.Property(x => x.SymbolMode).HasMaxLength(8);
             e.Property(x => x.CheckedByLabel).HasMaxLength(60);
-            e.HasIndex(x => x.Key).IsUnique();
+            e.Property(x => x.PrintLayout).HasMaxLength(40);
+            e.Property(x => x.ChangeNote).HasMaxLength(1000);
+            e.HasIndex(x => new { x.TemplateId, x.VersionNo }).IsUnique();
+            // at most one published version per form
+            e.HasIndex(x => x.TemplateId).IsUnique().HasFilter("status = 'published'").HasDatabaseName("ux_template_versions_published");
             e.HasIndex(x => x.DocCode);
-            e.HasOne<Category>().WithMany().HasForeignKey(x => x.CategoryCode).OnDelete(DeleteBehavior.Restrict);
-            e.HasOne(x => x.Spec).WithOne().HasForeignKey<TemplateSpec>(x => x.TemplateId).OnDelete(DeleteBehavior.Cascade);
-            e.HasMany(x => x.Sections).WithOne().HasForeignKey(x => x.TemplateId).OnDelete(DeleteBehavior.Cascade);
-            e.HasMany(x => x.Notes).WithOne().HasForeignKey(x => x.TemplateId).OnDelete(DeleteBehavior.Cascade);
-            e.HasMany(x => x.SignoffRoles).WithOne().HasForeignKey(x => x.TemplateId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Spec).WithOne().HasForeignKey<TemplateSpec>(x => x.TemplateVersionId).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(x => x.Sections).WithOne().HasForeignKey(x => x.TemplateVersionId).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(x => x.Fields).WithOne().HasForeignKey(x => x.TemplateVersionId).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(x => x.Notes).WithOne().HasForeignKey(x => x.TemplateVersionId).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(x => x.SignoffRoles).WithOne().HasForeignKey(x => x.TemplateVersionId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<TemplateField>(e =>
+        {
+            e.ToTable("template_fields");
+            e.Property(x => x.Key).HasMaxLength(40);
+            e.Property(x => x.Label).HasMaxLength(100);
+            e.Property(x => x.FieldType).HasMaxLength(12);
+            e.Property(x => x.Unit).HasMaxLength(20);
+            e.Property(x => x.MinValue).HasPrecision(14, 4);
+            e.Property(x => x.MaxValue).HasPrecision(14, 4);
+            e.Property(x => x.Placement).HasMaxLength(8);
+            e.HasIndex(x => new { x.TemplateVersionId, x.Key }).IsUnique();
         });
 
         b.Entity<TemplateSpec>(e =>
         {
             e.ToTable("template_specs");
-            e.HasKey(x => x.TemplateId);
+            e.HasKey(x => x.TemplateVersionId);
             e.Property(x => x.Label).HasMaxLength(100);
             e.Property(x => x.Unit).HasMaxLength(16);
             foreach (var p in new[] { nameof(TemplateSpec.Nominal), nameof(TemplateSpec.PlusTolerance), nameof(TemplateSpec.MinusTolerance),
@@ -103,7 +133,7 @@ public sealed class CheckSheetsDbContext(DbContextOptions<CheckSheetsDbContext> 
             e.Property(x => x.Key).HasMaxLength(16);
             e.Property(x => x.Title).HasMaxLength(200);
             e.Property(x => x.RoleLabel).HasMaxLength(60);
-            e.HasIndex(x => new { x.TemplateId, x.Key }).IsUnique();
+            e.HasIndex(x => new { x.TemplateVersionId, x.Key }).IsUnique();
             e.HasMany(x => x.Points).WithOne().HasForeignKey(x => x.SectionId).OnDelete(DeleteBehavior.Cascade);
         });
 
@@ -237,6 +267,7 @@ public sealed class CheckSheetsDbContext(DbContextOptions<CheckSheetsDbContext> 
             e.HasIndex(x => new { x.ApproverUserId, x.Status });
             e.HasIndex(x => new { x.CreatedBy, x.Status });
             e.HasOne<Template>().WithMany().HasForeignKey(x => x.TemplateId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<TemplateVersion>().WithMany().HasForeignKey(x => x.TemplateVersionId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Department>().WithMany().HasForeignKey(x => x.DepartmentId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Machine>().WithMany().HasForeignKey(x => x.MachineId).OnDelete(DeleteBehavior.Restrict);
             e.HasMany(x => x.Responses).WithOne().HasForeignKey(x => x.SubmissionId).OnDelete(DeleteBehavior.Cascade);
@@ -244,6 +275,7 @@ public sealed class CheckSheetsDbContext(DbContextOptions<CheckSheetsDbContext> 
             e.HasMany(x => x.Photos).WithOne().HasForeignKey(x => x.SubmissionId).OnDelete(DeleteBehavior.Cascade);
             e.HasMany(x => x.History).WithOne().HasForeignKey(x => x.SubmissionId).OnDelete(DeleteBehavior.Cascade);
             e.HasMany(x => x.WasteQuantities).WithOne().HasForeignKey(x => x.SubmissionId).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(x => x.FieldValues).WithOne().HasForeignKey(x => x.SubmissionId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(x => x.Slider).WithOne().HasForeignKey<SliderDetail>(x => x.SubmissionId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(x => x.Breakdown).WithOne().HasForeignKey<BreakdownDetail>(x => x.SubmissionId).OnDelete(DeleteBehavior.Cascade);
         });
@@ -331,6 +363,23 @@ public sealed class CheckSheetsDbContext(DbContextOptions<CheckSheetsDbContext> 
             e.HasKey(x => new { x.SubmissionId, x.WasteCategoryId });
             e.Property(x => x.Quantity).HasPrecision(12, 3);
             e.HasOne<WasteCategory>().WithMany().HasForeignKey(x => x.WasteCategoryId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<SubmissionFieldValue>(e =>
+        {
+            e.ToTable("submission_field_values");
+            e.HasKey(x => new { x.SubmissionId, x.FieldId });
+            e.Property(x => x.FieldKey).HasMaxLength(40);
+            e.Property(x => x.Label).HasMaxLength(100);
+            e.Property(x => x.Value).HasMaxLength(500);
+            e.Property(x => x.NumberValue).HasPrecision(14, 4);
+            e.HasIndex(x => x.FieldKey);
+        });
+
+        b.Entity<NotificationSettings>(e =>
+        {
+            e.ToTable("notification_settings");
+            e.HasKey(x => x.PlantId);
         });
 
         b.Entity<MonthlySignoff>(e =>

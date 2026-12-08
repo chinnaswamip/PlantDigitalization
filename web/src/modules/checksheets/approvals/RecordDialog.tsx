@@ -5,7 +5,7 @@ import { countRes, fmtD, fmtTs, recNo, specText, sum, type Rec } from '../model'
 import { ApvPill } from '../entry/parts';
 import { notifyChanged } from './Approvals';
 
-interface Detail { record: Rec; history: { action: string; byName: string; atUtc: string; remark: string | null }[]; canDecide: boolean; canResubmit: boolean }
+interface Detail { record: Rec; version: { versionNo: number; docCode: string; name: string; status: string } | null; history: { action: string; byName: string; atUtc: string; remark: string | null }[]; canDecide: boolean; canResubmit: boolean }
 
 const resTag = (r: string) => r === 'ok' ? <span className="tick-ok">✓ OK</span> : r === 'nok' ? <span className="tick-nok">✗ NOK</span>
   : r === 'rep' ? <span style={{ color: '#E2701B', fontWeight: 700 }}>⊗ Repaired</span> : <span style={{ color: '#A3A9B6' }}>not checked</span>;
@@ -132,10 +132,12 @@ function RecordDialog({ id, onClose, onReject }: { id: string; onClose: () => vo
 
   return (
     <Modal onClose={onClose}>
-      <h3>{t?.docCode} — {t?.name}</h3>
+      <h3>{d.version?.docCode ?? t?.docCode} — {d.version?.name ?? t?.name}</h3>
       <div style={{ margin: '6px 0 2px' }}><ApvPill status={r.status} />{r.status === 'approved' ? <span className="nm" style={{ fontSize: 11.5, color: 'var(--ink-3)' }}> by {r.decidedByName} · {fmtTs(r.decidedUtc)}</span> : null}</div>
-      <div className="panel-meta">Record {recNo(r)} · submitted {new Date(r.createdUtc).toLocaleString('en-IN')}</div>
+      <div className="panel-meta">Record {recNo(r)} · submitted {new Date(r.createdUtc).toLocaleString('en-IN')}
+        {d.version && d.version.status !== 'published' ? <> · filled on form version {d.version.versionNo} (since replaced)</> : null}</div>
       {body}
+      {r.fields.length ? <Kv pairs={r.fields.map((f) => [f.label, f.value] as [string, ReactNode])} /> : null}
       {r.remarks ? <div className="legend-strip" style={{ display: 'block' }}><b>Remarks:</b> {r.remarks}</div> : null}
       <div className="panel-title" style={{ marginTop: 16, fontSize: 13 }}>Photo evidence ({r.photos.length})</div>
       <div className="thumbs">{r.photos.length ? r.photos.map((p) => (

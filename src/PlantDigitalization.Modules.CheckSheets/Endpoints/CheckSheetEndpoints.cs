@@ -54,8 +54,10 @@ public static class CheckSheetEndpoints
             if (me is null) return NoPlant();
             var ct = http.RequestAborted;
 
-            var templates = await db.Templates.AsNoTracking().Where(t => t.IsActive).Include(t => t.Spec).Include(t => t.Sections).ThenInclude(s => s.Points)
-                .Include(t => t.Notes).Include(t => t.SignoffRoles).AsSplitQuery().OrderBy(t => t.SortOrder).ToListAsync(ct);
+            // the published version of every active form
+            var templates = await db.TemplateVersions.AsNoTracking().Where(v => v.Status == VersionStatuses.Published && v.Template!.IsActive)
+                .Include(v => v.Template).Include(v => v.Spec).Include(v => v.Fields).Include(v => v.Sections).ThenInclude(s => s.Points)
+                .Include(v => v.Notes).Include(v => v.SignoffRoles).AsSplitQuery().OrderBy(v => v.Template!.SortOrder).ToListAsync(ct);
             var depts = await db.Departments.AsNoTracking().Include(d => d.Templates).Where(d => d.PlantId == plantId && d.IsActive).OrderBy(d => d.SortOrder).ToListAsync(ct);
             var approvers = me.Can(P.Settings) ? await users.WithPermissionAsync(P.Approve, plantId, ct) : Array.Empty<UserInfo>();
 
@@ -71,9 +73,11 @@ public static class CheckSheetEndpoints
                 Categories = await db.Categories.AsNoTracking().OrderBy(c => c.SortOrder).ToListAsync(ct),
                 Templates = templates.Select(t => new
                 {
-                    t.Id, t.Key, t.DocCode, Wef = t.Wef.ToString("dd/MM/yyyy"), t.Title, t.Name, t.CategoryCode, t.FormKind, t.PrintedDepartment,
+                    Id = t.TemplateId, VersionId = t.Id, t.VersionNo, t.Template!.Key, t.DocCode, Wef = t.Wef.ToString("dd/MM/yyyy"), t.Title, t.Name,
+                    t.Template.CategoryCode, t.Template.FormKind, t.PrintedDepartment,
                     t.DefaultItem, t.DefaultMachine, t.ShiftBased, t.SymbolMode, t.RequiresCheckedBy, t.CheckedByLabel, t.HasProduction, t.HasE1Sign,
-                    t.HasLineIncharge, t.MachineNoSeparate, t.HideItem, t.ItemRow, t.SortOrder,
+                    t.HasLineIncharge, t.MachineNoSeparate, t.HideItem, t.ItemRow, t.Template.SortOrder, t.PrintLayout,
+                    Fields = t.Fields.OrderBy(f => f.SortOrder).Select(f => new { f.Id, f.Key, f.Label, f.FieldType, f.IsRequired, f.Options, f.Unit, f.MinValue, f.MaxValue, f.Placement }),
                     Spec = t.Spec is null ? null : new { t.Spec.Label, t.Spec.Nominal, Plus = t.Spec.PlusTolerance, Minus = t.Spec.MinusTolerance, t.Spec.Min, t.Spec.Max,
                         t.Spec.ScaleMin, t.Spec.ScaleMax, t.Spec.Step, t.Spec.Unit },
                     Sections = t.Sections.OrderBy(s => s.SortOrder).Select(s => new
@@ -161,7 +165,9 @@ public static class CheckSheetEndpoints
             var history = await db.History.AsNoTracking().Where(h => h.SubmissionId == id).OrderBy(h => h.AtUtc)
                 .Select(h => new { h.Action, h.ByName, h.AtUtc, h.Remark }).ToListAsync(http.RequestAborted);
             var canDecide = r.Status == ApprovalStatuses.Pending && r.CreatedBy != me.UserId && me.Can(P.Approve) && (me.SeesAllTeams || r.ApproverUserId == me.UserId);
-            return Results.Ok(new { Record = r, History = history, CanDecide = canDecide, CanResubmit = r.CreatedBy == me.UserId && r.Status == ApprovalStatuses.Rejected });
+            var version = await db.TemplateVersions.AsNoTracking().Where(v => v.Id == r.TemplateVersionId)
+                .Select(v => new { v.VersionNo, v.DocCode, v.Name, v.Status }).FirstOrDefaultAsync(http.RequestAborted);
+            return Results.Ok(new { Record = r, Version = version, History = history, CanDecide = canDecide, CanResubmit = r.CreatedBy == me.UserId && r.Status == ApprovalStatuses.Rejected });
         }).RequireAnyPermission(all);
 
         g.MapGet("/submissions/{id:guid}/photos/{photoId:guid}", async (Guid plantId, Guid id, Guid photoId, CheckSheetContext ctx, CheckSheetsDbContext db,
@@ -233,7 +239,8 @@ public static class CheckSheetEndpoints
             var me = await ctx.ForPlantAsync(plantId, http.RequestAborted);
             if (me is null || !(me.Can(P.Approve) || me.Can(P.Settings))) return NoPlant();
             if (!TryMonth(input.Month, out var m)) return ModuleResults.Invalid("month", "Month must be yyyy-MM.");
-            var roles = await db.TemplateSignoffRoles.AsNoTracking().Where(r => r.TemplateId == input.TemplateId).Select(r => r.RoleLabel).ToListAsync(http.RequestAborted);
+            var roles = await db.TemplateSignoffRoles.AsNoTracking()
+                .Where(r => db.TemplateVersions.Any(v => v.Id == r.TemplateVersionId && v.TemplateId == input.TemplateId)).Select(r => r.RoleLabel).ToListAsync(http.RequestAborted);
             if (input.Entries.Any(e => !roles.Contains(e.Role))) return ModuleResults.Invalid("entries", "Unknown sign-off box for this sheet.");
             var subject = input.Subject?.Trim() ?? "";
             var existing = await db.Signoffs.Where(s => s.PlantId == plantId && s.TemplateId == input.TemplateId && s.Month == m && s.Subject == subject).ToListAsync(http.RequestAborted);
@@ -254,6 +261,7 @@ public static class CheckSheetEndpoints
         }).RequireAnyPermission(P.Approve, P.Settings);
 
         CheckSheetSettingsEndpoints.Map(g);
+        FormEndpoints.Map(g);
     }
 
     private static async Task<IResult> DecideAsync(Guid plantId, Guid id, bool approve, string? remark, CheckSheetContext ctx, SubmissionService svc, HttpContext http)
@@ -279,7 +287,10 @@ public static class CheckSheetEndpoints
         string? CheckedBy, string? EngineerName, string? E1Sign, string? LineIncharge, decimal? Production, string? Remarks, DateTime FilledAtUtc,
         Guid CreatedBy, string SubmittedByName, Guid? ApproverUserId, string? ApproverName, string Status, string? DecidedByName, DateTime? DecidedUtc,
         string? DecisionRemark, DateTime CreatedUtc, Guid? DepartmentId,
-        List<ResponseRow> Responses, List<ReadingRow> Readings, List<PhotoRow> Photos, List<WasteRow> Waste, SliderRow? Slider, BreakdownRow? Breakdown);
+        List<ResponseRow> Responses, List<ReadingRow> Readings, List<PhotoRow> Photos, List<WasteRow> Waste, SliderRow? Slider, BreakdownRow? Breakdown,
+        Guid TemplateVersionId, List<FieldRow> Fields);
+
+    public sealed record FieldRow(string Key, string Label, string Value);
 
     public sealed record ResponseRow(Guid? PointId, string Sec, string SecTitle, string Point, string Freq, string Type, string Role, string Result,
         string? Value, string? Remark, string? Reason, string? ReasonDetail);
@@ -302,5 +313,6 @@ public static class CheckSheetEndpoints
         s.Slider == null ? null : new SliderRow(s.Slider.ChangeTime, s.Slider.SliderFrom, s.Slider.SliderTo, s.Slider.OperatorName, s.Slider.LineInchargeName, s.Slider.SignName),
         s.Breakdown == null ? null : new BreakdownRow(s.Breakdown.StopTime, s.Breakdown.Description, s.Breakdown.MinutesLost, s.Breakdown.BreakdownType,
             s.Breakdown.SpareParts, s.Breakdown.CorrectiveAction, s.Breakdown.LogRemarks, s.Breakdown.DoneBy, s.Breakdown.VerifiedBy, s.Breakdown.Loto,
-            s.Breakdown.QualityAfterRepair, s.Breakdown.Problems.Select(p => p.CategoryCode).ToList())));
+            s.Breakdown.QualityAfterRepair, s.Breakdown.Problems.Select(p => p.CategoryCode).ToList()),
+        s.TemplateVersionId, s.FieldValues.Select(f => new FieldRow(f.FieldKey, f.Label, f.Value)).ToList()));
 }

@@ -12,6 +12,7 @@
     <PackageReference Include="EFCore.NamingConventions" />
     <PackageReference Include="Konscious.Security.Cryptography.Argon2" />
     <PackageReference Include="ClosedXML" />
+    <PackageReference Include="MailKit" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Security\common-passwords.txt" LogicalName="PlantDigitalization.Platform.Security.common-passwords.txt" />

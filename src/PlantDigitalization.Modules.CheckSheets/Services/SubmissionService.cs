@@ -46,6 +46,9 @@ public sealed record BreakdownInput(
 
 public sealed record WasteInput(Guid CategoryId, [property: Range(0, 10_000_000)] decimal Quantity);
 
+/// <summary>The answer to one extra field of the form (see <see cref="TemplateField"/>).</summary>
+public sealed record FieldInput(Guid FieldId, [property: StringLength(500)] string? Value);
+
 public sealed record SubmissionInput(
     Guid TemplateId,
     DateOnly Date,
@@ -63,7 +66,10 @@ public sealed record SubmissionInput(
     [property: MaxLength(10)] IReadOnlyList<ReadingInput>? Readings,
     SliderInput? Slider,
     BreakdownInput? Breakdown,
-    IReadOnlyList<WasteInput>? Waste);
+    IReadOnlyList<WasteInput>? Waste,
+    /// <summary>The version the form was opened on; a newer published version makes the client reload.</summary>
+    Guid? TemplateVersionId = null,
+    [property: MaxLength(100)] IReadOnlyList<FieldInput>? Fields = null);
 
 public sealed record DecisionInput([property: StringLength(1000)] string? Remark);
 
@@ -79,15 +85,19 @@ public sealed record SaveResult(Submission? Submission, string? Field, string? E
 /// Validates and stores the five kinds of check-sheet submission exactly as the approved portal does, and runs the
 /// approval workflow: operator submits → pending with their approver → approved, or sent back with a remark → resubmitted.
 /// </summary>
-public sealed class SubmissionService(CheckSheetsDbContext db, IAuditWriter audit, IOrganisationDirectory org, TimeProvider clock)
+public sealed class SubmissionService(CheckSheetsDbContext db, IAuditWriter audit, IOrganisationDirectory org, TimeProvider clock, CheckSheetNotifier notify)
 {
     private const decimal Eps = 0.000001m;
 
     public async Task<SaveResult> CreateAsync(CheckSheetUser user, SubmissionInput input, CancellationToken ct)
     {
-        var t = await db.Templates.AsNoTracking().Include(x => x.Spec).Include(x => x.Sections).ThenInclude(s => s.Points)
-            .AsSplitQuery().FirstOrDefaultAsync(x => x.Id == input.TemplateId && x.IsActive, ct);
-        if (t is null || !user.TemplateIds.Contains(t.Id)) return SaveResult.Fail("templateId", "That check sheet is not mapped to you. Ask your admin.");
+        var t = await db.TemplateVersions.AsNoTracking().Include(x => x.Template).Include(x => x.Spec).Include(x => x.Fields)
+            .Include(x => x.Sections).ThenInclude(s => s.Points).AsSplitQuery()
+            .FirstOrDefaultAsync(x => x.TemplateId == input.TemplateId && x.Status == VersionStatuses.Published && x.Template!.IsActive, ct);
+        if (t is null || !user.TemplateIds.Contains(t.TemplateId)) return SaveResult.Fail("templateId", "That check sheet is not mapped to you. Ask your admin.");
+        if (input.TemplateVersionId is { } vid && vid != t.Id)
+            return SaveResult.Fail("templateVersionId", "This check sheet was updated by the admin. Reload the page and fill it again.");
+        var kind = t.Template!.FormKind;
 
         var plant = await org.FindPlantAsync(user.PlantId, ct);
         var tz = plant?.ResolveTimeZone() ?? TimeZoneInfo.Utc;
@@ -95,11 +105,11 @@ public sealed class SubmissionService(CheckSheetsDbContext db, IAuditWriter audi
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(now, tz));
         if (input.Date > today) return SaveResult.Fail("date", "The date cannot be in the future.");
         var operatorOnly = !user.Can(CheckSheetPermissions.Approve) && !user.Can(CheckSheetPermissions.Settings);
-        if (operatorOnly && t.FormKind is FormKinds.Grid or FormKinds.FiveS && input.Date != today)
+        if (operatorOnly && kind is FormKinds.Grid or FormKinds.FiveS && input.Date != today)
             return SaveResult.Fail("date", "Operators log check sheets for today.");
 
         string? shift = null;
-        if (t.ShiftBased || t.FormKind == FormKinds.Waste)
+        if (t.ShiftBased || kind == FormKinds.Waste)
         {
             shift = input.Shift?.Trim();
             if (string.IsNullOrEmpty(shift) || !await db.Shifts.AnyAsync(s => s.PlantId == user.PlantId && s.Code == shift, ct))
@@ -116,13 +126,13 @@ public sealed class SubmissionService(CheckSheetsDbContext db, IAuditWriter audi
 
         var s = new Submission
         {
-            PlantId = user.PlantId, DepartmentId = user.Department?.Id, TemplateId = t.Id, FormKind = t.FormKind, EntryDate = input.Date, ShiftCode = shift,
+            PlantId = user.PlantId, DepartmentId = user.Department?.Id, TemplateId = t.TemplateId, TemplateVersionId = t.Id, FormKind = kind, EntryDate = input.Date, ShiftCode = shift,
             ItemCode = Clean(input.Item), MachineId = machine?.Id, MachineText = machine?.Code, MachineNo = Clean(input.MachineNo) ?? (t.MachineNoSeparate ? machine?.SerialNo : null),
             Remarks = Clean(input.Remarks), FilledAtUtc = now, CreatedBy = user.UserId, SubmittedByName = user.Name,
             ApproverUserId = user.ApproverUserId, ApproverName = user.ApproverName, Status = ApprovalStatuses.Pending, CreatedUtc = now, UpdatedUtc = now,
         };
 
-        var error = t.FormKind switch
+        var error = kind switch
         {
             FormKinds.Grid or FormKinds.FiveS => FillGrid(t, s, input, machine),
             FormKinds.Slider => FillSlider(t, s, input, machine),
@@ -131,8 +141,9 @@ public sealed class SubmissionService(CheckSheetsDbContext db, IAuditWriter audi
             _ => ("templateId", "Unknown form."),
         };
         if (error is { } e) return SaveResult.Fail(e.Field, e.Message);
+        if (FillFields(t, s, input) is { } fe) return SaveResult.Fail(fe.Field, fe.Message);
 
-        if (t.FormKind is FormKinds.Grid or FormKinds.FiveS or FormKinds.Slider)
+        if (kind is FormKinds.Grid or FormKinds.FiveS or FormKinds.Slider)
         {
             var reasons = await db.Reasons.AsNoTracking().Where(r => r.IsActive).ToListAsync(ct);
             foreach (var r in s.Responses.Where(r => r.Result == CheckResults.NotOk))
@@ -152,12 +163,47 @@ public sealed class SubmissionService(CheckSheetsDbContext db, IAuditWriter audi
         await audit.WriteAsync(CheckSheetsModule.Key, "checksheets.submission.created", "submission", s.Id.ToString(), s.PlantId,
             new { s.RecordNo, template = t.DocCode, s.EntryDate, s.ShiftCode, machine = s.MachineText, nok = s.Responses.Count(r => r.Result == CheckResults.NotOk),
                 outOfStandard = s.Readings.Count(r => r.Status != ReadingStatuses.Ok), approver = s.ApproverName }, ct);
+        await notify.SubmittedAsync(s, resubmitted: false, ct);
         return new SaveResult(s, null, null);
     }
 
     // ------------------------------------------------------------------------------- kinds
 
-    private static (string Field, string Message)? FillGrid(Template t, Submission s, SubmissionInput input, Machine? machine)
+    /// <summary>The form's extra fields: required ones answered, numbers within limits, choices from the list.</summary>
+    private static (string Field, string Message)? FillFields(TemplateVersion t, Submission s, SubmissionInput input)
+    {
+        var given = (input.Fields ?? Array.Empty<FieldInput>()).GroupBy(f => f.FieldId).ToDictionary(g => g.Key, g => g.Last().Value?.Trim() ?? "");
+        foreach (var f in t.Fields.OrderBy(f => f.SortOrder))
+        {
+            var v = given.GetValueOrDefault(f.Id, "");
+            if (v.Length == 0)
+            {
+                if (f.IsRequired) return ("fields", $"Enter {f.Label}.");
+                continue;
+            }
+            decimal? number = null;
+            switch (f.FieldType)
+            {
+                case FieldTypes.Number:
+                    if (!decimal.TryParse(v, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var n))
+                        return ("fields", $"{f.Label}: enter a number.");
+                    if ((f.MinValue is { } min && n < min) || (f.MaxValue is { } max && n > max))
+                        return ("fields", $"{f.Label}: must be between {f.MinValue} and {f.MaxValue}{(f.Unit is null ? "" : " " + f.Unit)}.");
+                    number = n;
+                    break;
+                case FieldTypes.Date when !DateOnly.TryParseExact(v, "yyyy-MM-dd", out _):
+                    return ("fields", $"{f.Label}: enter a date.");
+                case FieldTypes.Time when !TimeOnly.TryParseExact(v, "HH:mm", out _):
+                    return ("fields", $"{f.Label}: enter a time.");
+                case FieldTypes.Select when !f.Options.Contains(v):
+                    return ("fields", $"{f.Label}: choose from the list.");
+            }
+            s.FieldValues.Add(new SubmissionFieldValue { SubmissionId = s.Id, FieldId = f.Id, FieldKey = f.Key, Label = f.Label, Value = v, NumberValue = number });
+        }
+        return null;
+    }
+
+    private static (string Field, string Message)? FillGrid(TemplateVersion t, Submission s, SubmissionInput input, Machine? machine)
     {
         if (!t.HideItem && machine is null) return ("machineId", "Select the machine (M/C).");
         if (t.RequiresCheckedBy && string.IsNullOrWhiteSpace(input.CheckedBy)) return ("checkedBy", $"Enter \"{t.CheckedByLabel ?? "Checked By"}\" name.");
@@ -245,7 +291,7 @@ public sealed class SubmissionService(CheckSheetsDbContext db, IAuditWriter audi
         return null;
     }
 
-    private static (string Field, string Message)? FillSlider(Template t, Submission s, SubmissionInput input, Machine? machine)
+    private static (string Field, string Message)? FillSlider(TemplateVersion t, Submission s, SubmissionInput input, Machine? machine)
     {
         var d = input.Slider;
         if (d is null || machine is null || string.IsNullOrWhiteSpace(d.From) || string.IsNullOrWhiteSpace(d.To))
@@ -339,6 +385,7 @@ public sealed class SubmissionService(CheckSheetsDbContext db, IAuditWriter audi
         try { await db.SaveChangesAsync(ct); }
         catch (DbUpdateConcurrencyException) { return "Someone else decided this in the meantime."; }
         await ApprovalGuard.RecordAsync(audit, CheckSheetsModule.Key, "submission", s.Id.ToString(), s.PlantId, from, s.Status, s.DecisionRemark, ct);
+        await notify.DecidedAsync(s, ct);
         return null;
     }
 
@@ -354,6 +401,7 @@ public sealed class SubmissionService(CheckSheetsDbContext db, IAuditWriter audi
         db.History.Add(new SubmissionHistory { SubmissionId = s.Id, Action = HistoryActions.Resubmitted, ByUserId = user.UserId, ByName = user.Name, AtUtc = now });
         await db.SaveChangesAsync(ct);
         await ApprovalGuard.RecordAsync(audit, CheckSheetsModule.Key, "submission", s.Id.ToString(), s.PlantId, ApprovalStatuses.Rejected, ApprovalStatuses.Pending, "resubmitted", ct);
+        await notify.SubmittedAsync(s, resubmitted: true, ct);
         return null;
     }
 

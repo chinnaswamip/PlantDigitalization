@@ -41,6 +41,7 @@ builder.Host.UseSerilog((ctx, services, log) => log
 var services = builder.Services;
 var config = builder.Configuration;
 services.AddPlatformCore(config);
+services.AddEmailDispatcher();
 
 // ---- modules: one line each. Login, launcher and access control need no change when one is added.
 services.AddPortalModule(new MonitoringPortalModule(), config);

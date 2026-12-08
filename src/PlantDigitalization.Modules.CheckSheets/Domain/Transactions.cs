@@ -24,6 +24,8 @@ public sealed class Submission : IPlantOwned, IOwnedByUser
     public Guid PlantId { get; set; }
     public Guid? DepartmentId { get; set; }
     public Guid TemplateId { get; set; }
+    /// <summary>The exact version the sheet was filled on.</summary>
+    public Guid TemplateVersionId { get; set; }
     public string FormKind { get; set; } = FormKinds.Grid;
     public DateOnly EntryDate { get; set; }
     public string? ShiftCode { get; set; }
@@ -59,6 +61,7 @@ public sealed class Submission : IPlantOwned, IOwnedByUser
     public List<SubmissionPhoto> Photos { get; set; } = new();
     public List<SubmissionHistory> History { get; set; } = new();
     public List<WasteQuantity> WasteQuantities { get; set; } = new();
+    public List<SubmissionFieldValue> FieldValues { get; set; } = new();
     public SliderDetail? Slider { get; set; }
     public BreakdownDetail? Breakdown { get; set; }
 }
@@ -92,6 +95,19 @@ public sealed class SubmissionResponse
     public string? Reason { get; set; }
     public string? ReasonDetail { get; set; }
     public int SortOrder { get; set; }
+}
+
+/// <summary>The answer to one extra field of the form; label and key are kept as they were when filled.</summary>
+public sealed class SubmissionFieldValue
+{
+    public Guid SubmissionId { get; set; }
+    public Guid FieldId { get; set; }
+    public string FieldKey { get; set; } = "";
+    public string Label { get; set; } = "";
+    /// <summary>As entered (numbers, dates and times in invariant form).</summary>
+    public string Value { get; set; } = "";
+    /// <summary>Set for number fields, for reports.</summary>
+    public decimal? NumberValue { get; set; }
 }
 
 public static class ReadingStatuses

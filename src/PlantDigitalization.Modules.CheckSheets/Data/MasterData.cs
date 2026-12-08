@@ -305,34 +305,38 @@ public static class MasterData
         await db.SaveChangesAsync(ct);
     }
 
+    /// <summary>A form with its first version, published, printed on the reproduction of its paper form. Version 1 shares the form's id.</summary>
     private static Template Build(T t, int order, DateTime now)
     {
-        var tpl = new Template
+        var tpl = new Template { Key = t.Key, CategoryCode = t.Category, FormKind = t.Kind, SortOrder = order, CreatedUtc = now, UpdatedUtc = now };
+        var v = new TemplateVersion
         {
-            Key = t.Key, DocCode = t.Code, Wef = DateOnly.ParseExact(t.Wef, "dd/MM/yyyy"), Title = t.Title, Name = t.Name, CategoryCode = t.Category,
-            FormKind = t.Kind, PrintedDepartment = t.PrintedDept, DefaultItem = t.Item, DefaultMachine = t.Mc, ShiftBased = t.ShiftBased,
+            Id = tpl.Id, TemplateId = tpl.Id, VersionNo = 1, Status = VersionStatuses.Published,
+            DocCode = t.Code, Wef = DateOnly.ParseExact(t.Wef, "dd/MM/yyyy"), Title = t.Title, Name = t.Name,
+            PrintedDepartment = t.PrintedDept, DefaultItem = t.Item, DefaultMachine = t.Mc, ShiftBased = t.ShiftBased,
             SymbolMode = t.Symbols, RequiresCheckedBy = t.CheckedBy, CheckedByLabel = t.CheckedByLabel, HasProduction = t.Production,
             HasE1Sign = t.SignE1, HasLineIncharge = t.LineIncharge, MachineNoSeparate = t.McNoSeparate, HideItem = t.HideItem, ItemRow = t.ItemRow,
-            SortOrder = order, UpdatedUtc = now,
+            PrintLayout = PrintLayouts.PaperPrefix + t.Key, ChangeNote = "Approved paper form", CreatedUtc = now, PublishedUtc = now,
         };
         if (t.Spec is { } s)
-            tpl.Spec = new TemplateSpec
+            v.Spec = new TemplateSpec
             {
-                TemplateId = tpl.Id, Label = s.Label, Nominal = s.Nominal, PlusTolerance = s.Plus, MinusTolerance = s.Minus,
+                TemplateVersionId = v.Id, Label = s.Label, Nominal = s.Nominal, PlusTolerance = s.Plus, MinusTolerance = s.Minus,
                 ScaleMin = s.ScaleMin, ScaleMax = s.ScaleMax, Step = s.Step,
             };
         foreach (var (sec, si) in t.Sections.Select((x, i) => (x, i)))
         {
-            var section = new TemplateSection { TemplateId = tpl.Id, Key = sec.Key, Title = sec.Title, RoleLabel = sec.Role, IsOptional = sec.Optional, SortOrder = si + 1 };
+            var section = new TemplateSection { TemplateVersionId = v.Id, Key = sec.Key, Title = sec.Title, RoleLabel = sec.Role, IsOptional = sec.Optional, SortOrder = si + 1 };
             section.Points.AddRange(sec.Points.Select((p, pi) => new TemplatePoint
             {
                 SectionId = section.Id, Name = p.Name, LocalName = p.Local, Frequency = p.Freq, InputType = p.Type, Unit = p.Unit,
                 MinValue = p.Min, MaxValue = p.Max, SortOrder = pi + 1,
             }));
-            tpl.Sections.Add(section);
+            v.Sections.Add(section);
         }
-        tpl.Notes.AddRange(t.Notes.Select((n, i) => new TemplateNote { TemplateId = tpl.Id, Text = n, SortOrder = i + 1 }));
-        tpl.SignoffRoles.AddRange(t.Signoff.Select((r, i) => new TemplateSignoffRole { TemplateId = tpl.Id, RoleLabel = r, SortOrder = i + 1 }));
+        v.Notes.AddRange(t.Notes.Select((n, i) => new TemplateNote { TemplateVersionId = v.Id, Text = n, SortOrder = i + 1 }));
+        v.SignoffRoles.AddRange(t.Signoff.Select((r, i) => new TemplateSignoffRole { TemplateVersionId = v.Id, RoleLabel = r, SortOrder = i + 1 }));
+        tpl.Versions.Add(v);
         return tpl;
     }
 }

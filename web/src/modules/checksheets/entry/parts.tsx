@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { useCs } from '../context';
-import { CATEGORIES, currentShift, fmtD, initials, type Boot, type Rec, type Tpl } from '../model';
+import { CATEGORIES, currentShift, fmtD, initials, type Boot, type Field, type Rec, type Tpl } from '../model';
 import { I } from '../icons';
 
 // ------------------------------------------------------------------ show / hide options (remembered on this device)
@@ -276,3 +276,45 @@ export function ApvPill({ status }: { status?: string }) {
 }
 
 export const dmy = fmtD;
+
+// ------------------------------------------------------------------ extra fields of a form (designed in the form builder)
+
+/** The problem with one extra field's value, or null. */
+export function fieldIssue(f: Field, v: string): string | null {
+  const x = v.trim();
+  if (!x) return f.isRequired ? `Enter ${f.label}.` : null;
+  if (f.fieldType === 'number') {
+    if (isNaN(+x)) return `${f.label}: enter a number.`;
+    if ((f.minValue != null && +x < f.minValue) || (f.maxValue != null && +x > f.maxValue)) return `${f.label}: must be between ${f.minValue} and ${f.maxValue}${f.unit ? ' ' + f.unit : ''}.`;
+  }
+  return null;
+}
+
+export function ExtraFields({ fields, placement, values, set, err }: {
+  fields: Field[]; placement: 'header' | 'footer'; values: Record<string, string>; set: (id: string, v: string) => void; err?: boolean;
+}) {
+  const { boot } = useCs();
+  const list = fields.filter((f) => f.placement === placement);
+  if (!list.length) return null;
+  return (
+    <div className="entry-grid">
+      {list.map((f) => {
+        const v = values[f.id] ?? '';
+        const bad = err && !!fieldIssue(f, v);
+        const id = 'xf-' + f.id;
+        const common = { id, value: v, className: bad ? 'err' : undefined, onChange: (e: { target: { value: string } }) => set(f.id, e.target.value) };
+        return (
+          <div key={f.id} className="f-field">
+            <label htmlFor={id}>{f.label}{f.unit ? ` (${f.unit})` : ''}{f.isRequired ? <> <span className="req">*</span></> : null}</label>
+            {f.fieldType === 'select' ? <select {...common}><option value="">Select…</option>{f.options.map((o) => <option key={o}>{o}</option>)}</select>
+              : f.fieldType === 'machine' ? <select {...common}><option value="">Select machine…</option>{boot.machines.map((m) => <option key={m.id} value={m.code}>{m.code}</option>)}</select>
+                : f.fieldType === 'number' ? <input type="number" step="any" inputMode="decimal" min={f.minValue ?? undefined} max={f.maxValue ?? undefined} {...common} />
+                  : f.fieldType === 'date' ? <input type="date" {...common} />
+                    : f.fieldType === 'time' ? <input type="time" {...common} />
+                      : <input maxLength={500} list={f.fieldType === 'person' ? 'csPeople' : f.fieldType === 'item' ? 'csItems' : undefined} {...common} />}
+          </div>
+        );
+      })}
+    </div>
+  );
+}

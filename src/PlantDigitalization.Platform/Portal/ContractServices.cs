@@ -40,7 +40,7 @@ public sealed class UserDirectory(PlatformDbContext db) : IUserDirectory
 {
     public async Task<IReadOnlyList<UserInfo>> FindAsync(IReadOnlyCollection<Guid> userIds, CancellationToken ct = default) =>
         await db.Users.AsNoTracking().Where(u => userIds.Contains(u.Id))
-            .Select(u => new UserInfo(u.Id, u.UserName ?? "", u.DisplayName, u.IsActive)).ToListAsync(ct);
+            .Select(u => new UserInfo(u.Id, u.UserName ?? "", u.DisplayName, u.IsActive, u.Email)).ToListAsync(ct);
 
     public async Task<IReadOnlyList<UserInfo>> WithPermissionAsync(string permission, Guid plantId, CancellationToken ct = default)
     {
@@ -49,7 +49,7 @@ public sealed class UserDirectory(PlatformDbContext db) : IUserDirectory
                 && (ur.Role.Key == Access.Roles.SuperAdmin || ur.Role.Permissions.Any(p => p.PermissionKey == permission)))
             .Select(ur => ur.UserId).Distinct().ToListAsync(ct);
         return await db.Users.AsNoTracking().Where(u => ids.Contains(u.Id) && u.IsActive).OrderBy(u => u.DisplayName)
-            .Select(u => new UserInfo(u.Id, u.UserName ?? "", u.DisplayName, u.IsActive)).ToListAsync(ct);
+            .Select(u => new UserInfo(u.Id, u.UserName ?? "", u.DisplayName, u.IsActive, u.Email)).ToListAsync(ct);
     }
 }
 

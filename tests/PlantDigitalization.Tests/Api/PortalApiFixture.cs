@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -37,6 +38,9 @@ public sealed class PortalApiFixture : IAsyncLifetime
     private WebApplicationFactory<Program>? _factory;
 
     public bool Available => _server is not null;
+
+    /// <summary>Stands in for the SMTP server: records what would be sent, and can be told to fail.</summary>
+    public FakeEmailTransport Mail { get; } = new();
     public WebApplicationFactory<Program> Factory => _factory ?? throw new InvalidOperationException("Not started.");
     public IServiceProvider Services => Factory.Services;
 
@@ -78,8 +82,13 @@ public sealed class PortalApiFixture : IAsyncLifetime
                 ["RateLimits:ApiPerMinute"] = "100000",
                 ["Bootstrap:SuperAdmin:UserName"] = "",
                 ["Serilog:MinimumLevel:Default"] = "Warning",
+                ["Email:Mode"] = "Disabled",
+                ["Email:PortalBaseUrl"] = "https://portal.example.test/",
+                ["Email:FromAddress"] = "portal@example.test",
+                ["CheckSheets:RunReminders"] = "false",
             })
                 b.UseSetting(k, v);
+            b.ConfigureTestServices(s => s.AddSingleton<PlantDigitalization.Platform.Email.IEmailTransport>(Mail));
         });
         _ = Factory.Server; // start: migrations and registry sync run here
         await SeedAsync();
@@ -169,7 +178,7 @@ public sealed class PortalApiFixture : IAsyncLifetime
 
         async Task<Guid> User(string name, params (Guid Role, Guid? Plant)[] roles)
         {
-            var u = new AppUser { UserName = name, DisplayName = name, CreatedUtc = now, PasswordChangedUtc = now };
+            var u = new AppUser { UserName = name, DisplayName = name, CreatedUtc = now, PasswordChangedUtc = now, Email = name.StartsWith("t.cs.") ? name + "@example.test" : null };
             var r = await users.CreateAsync(u, Password);
             Assert.True(r.Succeeded, string.Join("; ", r.Errors.Select(e => e.Description)));
             foreach (var (role, plant) in roles) db.PortalUserRoles.Add(new UserRole { UserId = u.Id, RoleId = role, PlantId = plant, CreatedUtc = now });
@@ -279,4 +288,18 @@ public sealed class ApiClient(HttpClient http) : IDisposable
 public sealed class PortalApiCollection : ICollectionFixture<PortalApiFixture>
 {
     public const string Name = "portal-api";
+}
+
+public sealed class FakeEmailTransport : PlantDigitalization.Platform.Email.IEmailTransport
+{
+    public System.Collections.Concurrent.ConcurrentQueue<MimeKit.MimeMessage> Sent { get; } = new();
+    /// <summary>Messages whose subject contains this text fail.</summary>
+    public string? FailSubjectContaining { get; set; }
+
+    public Task SendAsync(MimeKit.MimeMessage message, CancellationToken ct)
+    {
+        if (FailSubjectContaining is { } f && message.Subject.Contains(f, StringComparison.Ordinal)) throw new InvalidOperationException("SMTP down (test)");
+        Sent.Enqueue(message);
+        return Task.CompletedTask;
+    }
 }

@@ -5,7 +5,7 @@ import { useCs } from '../context';
 import { P, countRes, currentShift, fmtD, openRecord, readingsOOS, specText, specValues, todayISO, who, type Rec, type Tpl } from '../model';
 import { I } from '../icons';
 import {
-  ApvPill, EntrySummary, HowTo, McSelect, MobileSubmit, NokBox, PhotoBox, Picker, RecentTiles, SheetTiles, Sw, Toggle, VoptBar, WhoBar,
+  ApvPill, EntrySummary, ExtraFields, fieldIssue, HowTo, McSelect, MobileSubmit, NokBox, PhotoBox, Picker, RecentTiles, SheetTiles, Sw, Toggle, VoptBar, WhoBar,
   type Pending, type Req, type Result, type VoptKey,
 } from './parts';
 
@@ -43,6 +43,7 @@ export function GridForm({ t, vopt, setVopt }: { t: Tpl; vopt: Record<VoptKey, b
   const [answers, setAnswers] = useState<Record<string, Ans>>(initAnswers);
   const [rds, setRds] = useState<Rd[]>(() => [emptyRd(), emptyRd(), emptyRd()]);
   const [photos, setPhotos] = useState<Pending[]>([]);
+  const [xf, setXf] = useState<Record<string, string>>({});
   const [closed, setClosed] = useState<Record<string, boolean>>({});
   const [showErr, setShowErr] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -55,7 +56,7 @@ export function GridForm({ t, vopt, setVopt }: { t: Tpl; vopt: Record<VoptKey, b
   useEffect(() => { void loadRecent(); }, [loadRecent]);
 
   const reset = () => {
-    setAnswers(initAnswers()); setRds([emptyRd(), emptyRd(), emptyRd()]); setPhotos([]); setRemarks(''); setProd(''); setMc(''); setMcNo('');
+    setAnswers(initAnswers()); setRds([emptyRd(), emptyRd(), emptyRd()]); setPhotos([]); setXf({}); setRemarks(''); setProd(''); setMc(''); setMcNo('');
     setItem(t.defaultItem ?? ''); setShowErr(false);
   };
   useEffect(reset, [t.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -100,6 +101,7 @@ export function GridForm({ t, vopt, setVopt }: { t: Tpl; vopt: Record<VoptKey, b
     ...(t.hasE1Sign && !t.requiresCheckedBy ? [{ name: 'Sign (E1 & Above)', done: !!e1.trim() }] : []),
     ...(sp ? [{ name: 'Measured values', done: readings.length > 0 }] : []),
     ...(sp && readings.some((r) => r.status !== 'ok') ? [{ name: 'Reason & remarks for out-of-std', done: rds.every((r, i) => !rdIssue(r, i)) }] : []),
+    ...t.fields.filter((f) => f.isRequired).map((f) => ({ name: f.label, done: !fieldIssue(f, xf[f.id] ?? '') })),
     ...(nokRows.length ? [{ name: `Reason for every ✗ (${nokDone}/${nokRows.length})`, done: nokDone === nokRows.length }] : []),
   ];
   const counts = (() => {
@@ -127,6 +129,8 @@ export function GridForm({ t, vopt, setVopt }: { t: Tpl; vopt: Record<VoptKey, b
       if (iss) return toast(iss);
     }
     if (engNeeded && engChecked && !engineer.trim()) return toast('Enter the Engineer name for the engineering check points.');
+    const fx = t.fields.map((f) => fieldIssue(f, xf[f.id] ?? '')).find(Boolean);
+    if (fx) return toast(fx);
 
     setBusy(true);
     try {
@@ -142,6 +146,7 @@ export function GridForm({ t, vopt, setVopt }: { t: Tpl; vopt: Record<VoptKey, b
             value: p.inputType === 'number' ? a.value || null : null, remark: a.remark || null, reason: nok ? a.reason || null : null, reasonDetail: nok ? a.detail || null : null };
         }),
         readings, slider: null, breakdown: null, waste: null,
+        templateVersionId: t.versionId, fields: t.fields.map((f) => ({ fieldId: f.id, value: xf[f.id] ?? '' })),
       };
       const r = await api.post<{ id: string; approverName: string | null }>(`${cs.base}/submissions`, body);
       if (photos.length) await cs.uploadPhotos(r.id, photos.map((p) => p.file));
@@ -152,6 +157,7 @@ export function GridForm({ t, vopt, setVopt }: { t: Tpl; vopt: Record<VoptKey, b
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (e) {
       toast(e instanceof ApiError ? e.text : 'Could not submit. Check the connection and try again.');
+      if (e instanceof ApiError && e.errors.templateVersionId) await cs.reload();
     } finally { setBusy(false); }
   };
 
@@ -192,6 +198,8 @@ export function GridForm({ t, vopt, setVopt }: { t: Tpl; vopt: Record<VoptKey, b
                 <input id="geCheckedBy" list="csPeople" value={checkedBy} readOnly={operator} placeholder="Name" onChange={(e) => setCheckedBy(e.target.value)} /></div>
             ) : null}
           </div>
+
+          <ExtraFields fields={t.fields} placement="header" values={xf} set={(id, v) => setXf((x) => ({ ...x, [id]: v }))} err={showErr} />
 
           {sp ? (
             <div className="entry-checklist"><div className="band-hd">{sp.label} — Measured values (mm)</div><div style={{ padding: '14px 16px' }}>
@@ -284,6 +292,7 @@ export function GridForm({ t, vopt, setVopt }: { t: Tpl; vopt: Record<VoptKey, b
             {t.hasLineIncharge ? <div className="f-field"><label htmlFor="geLine">Line Incharge <span className="req">*</span> {auto}</label><input id="geLine" list="csPeople" placeholder="Name" value={line} onChange={(e) => setLine(e.target.value)} /></div> : null}
             {t.hasE1Sign ? <div className="f-field"><label htmlFor="geE1">Sign (E1 &amp; Above){t.requiresCheckedBy ? '' : <> <span className="req">*</span></>} {auto}</label><input id="geE1" list="csPeople" placeholder="Name" value={e1} onChange={(e) => setE1(e.target.value)} /></div> : null}
           </div>
+          <ExtraFields fields={t.fields} placement="footer" values={xf} set={(id, v) => setXf((x) => ({ ...x, [id]: v }))} err={showErr} />
           <div className="f-field" style={{ marginBottom: 12 }}><label htmlFor="geRemarks">Remarks If Any</label><textarea id="geRemarks" placeholder="Corrective action taken, observations…" value={remarks} onChange={(e) => setRemarks(e.target.value)} /></div>
           <PhotoBox photos={photos} setPhotos={setPhotos} />
           <div className="form-actions">

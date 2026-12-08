@@ -3,8 +3,13 @@
 export interface Point { id: string; name: string; localName: string | null; frequency: 'daily' | 'weekly' | 'monthly'; inputType: 'check' | 'number'; unit: string | null; minValue: number | null; maxValue: number | null }
 export interface Section { id: string; key: string; title: string; roleLabel: string; isOptional: boolean; points: Point[] }
 export interface Spec { label: string; nominal: number; plus: number; minus: number; min: number; max: number; scaleMin: number; scaleMax: number; step: number; unit: string }
+export interface Field {
+  id: string; key: string; label: string; fieldType: 'text' | 'number' | 'date' | 'time' | 'select' | 'person' | 'machine' | 'item';
+  isRequired: boolean; options: string[]; unit: string | null; minValue: number | null; maxValue: number | null; placement: 'header' | 'footer';
+}
 export interface Tpl {
-  id: string; key: string; docCode: string; wef: string; title: string; name: string; categoryCode: string;
+  /** The form; versionId is the published version the screens show. */
+  id: string; versionId: string; versionNo: number; printLayout: string; fields: Field[]; key: string; docCode: string; wef: string; title: string; name: string; categoryCode: string;
   formKind: 'grid' | 'five_s' | 'slider' | 'breakdown' | 'waste'; printedDepartment: string; defaultItem: string | null; defaultMachine: string | null;
   shiftBased: boolean; symbolMode: 'shift' | 'ok' | 'okng'; requiresCheckedBy: boolean; checkedByLabel: string | null; hasProduction: boolean; hasE1Sign: boolean;
   hasLineIncharge: boolean; machineNoSeparate: boolean; hideItem: boolean; itemRow: boolean; sortOrder: number;
@@ -37,6 +42,7 @@ export interface Rec {
   production: number | null; remarks: string | null; filledAtUtc: string; createdBy: string; submittedByName: string; approverUserId: string | null;
   approverName: string | null; status: 'pending' | 'approved' | 'rejected'; decidedByName: string | null; decidedUtc: string | null; decisionRemark: string | null;
   createdUtc: string; departmentId: string | null;
+  templateVersionId: string; fields: { key: string; label: string; value: string }[];
   responses: ResponseRow[]; readings: ReadingRow[]; photos: { id: string; fileName: string }[]; waste: { wasteCategoryId: string; quantity: number }[];
   slider: { time: string; from: string; to: string; operator: string; lineIncharge: string; sign: string | null } | null;
   breakdown: { stopTime: string | null; description: string; minutes: number; type: string; spareParts: string | null; correctiveAction: string | null; logRemarks: string | null;

@@ -60,6 +60,18 @@ public static class PlatformServiceCollectionExtensions
         services.TryAddSingleton<IFileScanner, NoFileScanner>();
         services.AddScoped<ISecureUploadService, SecureUploadService>();
         services.AddSingleton<ISafeSpreadsheetReader, SafeSpreadsheetReader>();
+
+        services.Configure<Email.EmailOptions>(config.GetSection(Email.EmailOptions.SectionName));
+        services.AddScoped<IEmailQueue, Email.EmailQueue>();
+        services.TryAddSingleton<Email.IEmailTransport, Email.EmailTransport>();
+        return services;
+    }
+
+    /// <summary>Runs the background email sender in this process (the API host).</summary>
+    public static IServiceCollection AddEmailDispatcher(this IServiceCollection services)
+    {
+        services.AddSingleton<Email.EmailDispatcher>();
+        services.AddHostedService(sp => sp.GetRequiredService<Email.EmailDispatcher>());
         return services;
     }
 

@@ -5,7 +5,7 @@ import { useSession } from '../../auth/Session';
 import './approved.css';
 import './module.css';
 import { CsProvider, uploadPhotos, useCs, useToast, type CsValue } from './context';
-import { CATEGORIES, P, currentShift, type Boot, type Tpl } from './model';
+import { CATEGORIES, P, currentShift, openRecord, type Boot, type Tpl } from './model';
 import { I, CAT_ICO } from './icons';
 import { PageProvider, usePageState } from './page';
 import { EntryPage } from './entry/EntryPage';
@@ -92,6 +92,14 @@ function Shell({ toastMsg }: { toastMsg: string | null }) {
   }, [path, can, cs.base]);
 
   useEffect(() => { setOpen(null); setDrawer(false); window.scrollTo(0, 0); }, [path]);
+  // links in emails: …/approvals?record=<id> opens that record
+  useEffect(() => {
+    const id = new URLSearchParams(location.search).get('record');
+    if (id && /^[0-9a-f-]{36}$/i.test(id)) {
+      openRecord(id);
+      navigate(location.pathname, { replace: true });
+    }
+  }, [location.search, location.pathname, navigate]);
   useEffect(() => {
     const close = (e: MouseEvent) => { if (!(e.target as HTMLElement).closest?.('.topnav')) setOpen(null); };
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(null); setDrawer(false); } };

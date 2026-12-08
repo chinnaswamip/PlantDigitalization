@@ -29,6 +29,7 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
     public DbSet<UserDataScope> UserDataScopes => Set<UserDataScope>();
     public DbSet<UserSession> Sessions => Set<UserSession>();
     public DbSet<StoredFile> StoredFiles => Set<StoredFile>();
+    public DbSet<Email.OutboxEmail> EmailOutbox => Set<Email.OutboxEmail>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -187,6 +188,20 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
             e.Property(f => f.Sha256).HasMaxLength(64);
             e.Property(f => f.ScanStatus).HasMaxLength(32);
             e.HasIndex(f => f.ModuleKey);
+        });
+
+        b.Entity<Email.OutboxEmail>(e =>
+        {
+            e.ToTable("email_outbox");
+            e.Property(x => x.ModuleKey).HasMaxLength(64);
+            e.Property(x => x.Kind).HasMaxLength(40);
+            e.Property(x => x.RelatedId).HasMaxLength(64);
+            e.Property(x => x.ToAddresses).HasMaxLength(2000);
+            e.Property(x => x.Subject).HasMaxLength(300);
+            e.Property(x => x.Status).HasMaxLength(12);
+            e.Property(x => x.LastError).HasMaxLength(1000);
+            e.HasIndex(x => new { x.Status, x.NextAttemptUtc });
+            e.HasIndex(x => new { x.ModuleKey, x.PlantId, x.CreatedUtc });
         });
     }
 }
