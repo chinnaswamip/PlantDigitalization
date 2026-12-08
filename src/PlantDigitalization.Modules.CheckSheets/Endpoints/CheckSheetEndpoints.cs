@@ -262,6 +262,7 @@ public static class CheckSheetEndpoints
 
         CheckSheetSettingsEndpoints.Map(g);
         FormEndpoints.Map(g);
+        ExportEndpoints.Map(g);
     }
 
     private static async Task<IResult> DecideAsync(Guid plantId, Guid id, bool approve, string? remark, CheckSheetContext ctx, SubmissionService svc, HttpContext http)

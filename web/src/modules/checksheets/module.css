@@ -29,3 +29,13 @@
 @media (max-width: 700px) {
   .ykk-cs .es-body > * { flex: 0 0 auto; }
 }
+
+/* Printing a sheet: only the print container (#csPrint) is printed, never the portal around it. */
+#csPrint { display: none; }
+@media print {
+  body.cs-printing > *:not(#csPrint) { display: none !important; }
+  body.cs-printing #csPrint { display: block !important; }
+  body.cs-printing #csPrint .ykk-cs { min-height: 0; background: #fff; }
+  body.cs-printing #csPrint .cs-print-digital .content { padding: 0; }
+  body.cs-printing #csPrint .no-print { display: none !important; }
+}

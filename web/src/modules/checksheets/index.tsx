@@ -5,13 +5,14 @@ import { useSession } from '../../auth/Session';
 import './approved.css';
 import './module.css';
 import { CsProvider, uploadPhotos, useCs, useToast, type CsValue } from './context';
-import { CATEGORIES, P, currentShift, openRecord, type Boot, type Tpl } from './model';
+import { CATEGORIES, P, currentShift, openRecord, uniq, type Boot, type Tpl } from './model';
 import { I, CAT_ICO } from './icons';
 import { PageProvider, usePageState } from './page';
 import { EntryPage } from './entry/EntryPage';
 import { ApprovalsPage, MySubmissionsPage } from './approvals/Approvals';
 import { RecordDialogHost } from './approvals/RecordDialog';
 import { Pending } from './Pending';
+import { SheetPage } from './sheet/SheetPage';
 
 /** Check Sheets, mounted by the portal at /checksheets/*. Design and flow of the approved portal (V-final). */
 export default function CheckSheetsModule() {
@@ -191,7 +192,7 @@ function Shell({ toastMsg }: { toastMsg: string | null }) {
               <Route path="approvals" element={can(P.Approve) ? <ApprovalsPage /> : <Navigate to="../my-submissions" replace />} />
               <Route path="my-submissions" element={<MySubmissionsPage />} />
               <Route path="sheet" element={<FirstSheet mode="sheet" />} />
-              <Route path="sheet/:key" element={<Pending title="Monthly check sheet" phase={3} />} />
+              <Route path="sheet/:key" element={<SheetPage />} />
               <Route path="dashboard" element={<Pending title="Dashboard" phase={4} />} />
               <Route path="analytics" element={<Pending title="Analytical View" phase={4} />} />
               {reports.map(([k, l]) => <Route key={k} path={k} element={<Pending title={l} phase={4} />} />)}
@@ -210,6 +211,8 @@ function Shell({ toastMsg }: { toastMsg: string | null }) {
           {I.shield}<span className="lbl">{can(P.Approve) ? 'Approvals' : 'My sheets'}</span>{badge ? <span className="bb">{badge}</span> : null}</button>
         <button type="button" onClick={() => setDrawer(true)}>{I.menu}Menu</button>
       </nav>
+      <datalist id="csPeople">{uniq([boot.me.name, boot.me.approverName, boot.me.engineerName, ...boot.approvers.map((a) => a.displayName), ...boot.departments.map((d) => d.engineerName)]).map((p) => <option key={p} value={p} />)}</datalist>
+      <datalist id="csItems">{boot.items.map((i) => <option key={i} value={i} />)}</datalist>
       <RecordDialogHost />
       {toastMsg ? <div className="toast show" role="status">{toastMsg}</div> : null}
     </div>
