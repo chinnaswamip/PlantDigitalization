@@ -16,6 +16,7 @@ namespace PlantDigitalization.Api.Startup;
 /// <item><c>dev.admin</c>: Super Admin (every module and Administration).</item>
 /// <item><c>single.module</c>: Supervisor in the DEV plant, so Machine Monitoring only; lands straight in it.</item>
 /// <item><c>multi.module</c>: Supervisor plus Sample requester, so two modules; lands on Home.</item>
+/// <item><c>checks.user</c>: Check sheet filler in the DEV plant; lands straight in Check Sheets.</item>
 /// <item><c>no.module</c>: no roles; sees "No modules assigned".</item>
 /// </list>
 /// </summary>
@@ -24,6 +25,7 @@ public static class DevSeed
     public const string PlantCode = "DEV";
     public const string RequesterRole = "sample-requester";
     public const string ApproverRole = "sample-approver";
+    public const string CheckSheetsRole = "checksheets-filler";
 
     public static async Task SeedAsync(IServiceProvider sp, string? password, ILogger log)
     {
@@ -75,6 +77,9 @@ public static class DevSeed
             var requester = await db.PortalRoles.Where(r => r.Key == RequesterRole).Select(r => r.Id).FirstAsync();
             await UserAsync("multi.module", "Multi Module User", (Roles.SupervisorId, false), (requester, false));
         }
+        var checks = await EnsureRoleAsync(db, CheckSheetsRole, "Check sheet filler",
+            new[] { PlantDigitalization.Modules.CheckSheets.CheckSheetPermissions.View, PlantDigitalization.Modules.CheckSheets.CheckSheetPermissions.Fill }, now);
+        await UserAsync("checks.user", "Check Sheets User", (checks.Id, false));
         await UserAsync("no.module", "No Module User");
         AccessService.InvalidateAll();
     }

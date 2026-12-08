@@ -16,6 +16,7 @@ launcher or access-control code. See [docs/architecture.md](docs/architecture.md
 | `src/PlantDigitalization.Platform` | Core: sign-in and server-side sessions, users, roles, permissions, data scope, module registry and launcher, audit trail, secure uploads, organisation, branding, protected secrets |
 | `src/PlantDigitalization.Platform.Contracts` | The only core assembly a module may reference: module manifest, access profile and data scope, audit writer, approval guard, upload and organisation interfaces |
 | `src/PlantDigitalization.Modules.MachineMonitoring` | Machine Monitoring: status engine, MQTT ingestion, reports, layouts, health, and its API |
+| `src/PlantDigitalization.Modules.CheckSheets` | Check Sheets module (shell ready; requirements in [docs/modules/checksheets.md](docs/modules/checksheets.md)) |
 | `src/PlantDigitalization.Modules.Sample` | Reference module (off in production): requests with plant/line/own scope, approval and attachments. Copy it to start a new module |
 | `src/PlantDigitalization.Api` | ASP.NET Core host for IIS: REST API, SignalR hub, serves the web app |
 | `src/PlantDigitalization.Ingestion` | Windows service that runs MQTT ingestion on its own |
@@ -76,6 +77,7 @@ Open http://127.0.0.1:5080. In Development, the Sample module is on, and these t
 | `dev.admin` | Super Admin | Home, with every module and Administration |
 | `single.module` | Supervisor in the DEV plant | straight into Machine Monitoring |
 | `multi.module` | Supervisor + Sample requester | Home, with two modules |
+| `checks.user` | Check sheet filler | straight into Check Sheets |
 | `no.module` | no roles | "No modules assigned" |
 
 For production, set `Bootstrap:SuperAdmin:UserName` / `Password` instead. That creates the first Super Admin on

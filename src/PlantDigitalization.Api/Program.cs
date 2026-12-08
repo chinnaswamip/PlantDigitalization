@@ -44,6 +44,7 @@ services.AddPlatformCore(config);
 
 // ---- modules: one line each. Login, launcher and access control need no change when one is added.
 services.AddPortalModule(new MonitoringPortalModule(), config);
+services.AddPortalModule(new PlantDigitalization.Modules.CheckSheets.CheckSheetsModule(), config);
 foreach (var module in PortalModules.Optional(config)) services.AddPortalModule(module, config);
 
 // ---- identity: Argon2id hashes, ASVS password rules, lockout; sessions are kept on the server

@@ -17,6 +17,9 @@ export const webModules: Record<string, WebModule> = {
     Routes: lazy(() => import('./monitoring/index')),
     HomeWidget: lazy(() => import('./monitoring/HomeWidget')),
   },
+  checksheets: {
+    Routes: lazy(() => import('./checksheets/index')),
+  },
   sample: {
     Routes: lazy(() => import('./sample/index')),
     HomeWidget: lazy(() => import('./sample/HomeWidget')),

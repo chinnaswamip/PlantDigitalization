@@ -18,6 +18,7 @@
     <ProjectReference Include="..\..\src\PlantDigitalization.Modules.MachineMonitoring\PlantDigitalization.Modules.MachineMonitoring.csproj" />
     <ProjectReference Include="..\..\src\PlantDigitalization.Modules.Sample\PlantDigitalization.Modules.Sample.csproj" />
     <ProjectReference Include="..\..\src\PlantDigitalization.Api\PlantDigitalization.Api.csproj" />
+    <ProjectReference Include="..\..\src\PlantDigitalization.Modules.CheckSheets\PlantDigitalization.Modules.CheckSheets.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

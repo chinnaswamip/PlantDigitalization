@@ -115,6 +115,7 @@ public sealed class PortalApiFixture : IAsyncLifetime
         public const string PlantAdminA = "t.padmin";          // plant admin in A
         public const string Lockout = "t.lockout";
         public const string Victim = "t.victim";               // for deactivation / password tests
+        public const string Checks = "t.checks";               // check sheets filler in A: one module
     }
 
     public Guid UserId(string userName)
@@ -186,6 +187,9 @@ public sealed class PortalApiFixture : IAsyncLifetime
         await User(U.PlantAdminA, (Roles.PlantAdminId, a.Id));
         await User(U.Lockout, (Roles.SupervisorId, a.Id));
         await User(U.Victim, (Roles.SupervisorId, a.Id));
+        var checks = await DevSeed.EnsureRoleAsync(db, DevSeed.CheckSheetsRole, "Check sheet filler",
+            new[] { PlantDigitalization.Modules.CheckSheets.CheckSheetPermissions.View, PlantDigitalization.Modules.CheckSheets.CheckSheetPermissions.Fill }, now);
+        await User(U.Checks, (checks.Id, a.Id));
         await db.SaveChangesAsync();
         AccessService.InvalidateAll();
     }

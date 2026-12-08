@@ -55,6 +55,25 @@ public sealed class LauncherTests(PortalApiFixture fx)
     }
 
     [Fact]
+    public async Task Check_sheets_is_a_module_of_its_own()
+    {
+        fx.RequireDb();
+        using var c = fx.Anonymous();
+        var login = await (await c.LoginAsync(U.Checks, PortalApiFixture.Password)).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("/checksheets", login.GetProperty("redirect").GetString());
+        Assert.Equal(new[] { "checksheets" }, ModuleKeys(await MeAsync(c)));
+
+        var overview = await c.GetJsonAsync<JsonElement>("/api/checksheets/overview");
+        Assert.Equal(fx.PlantA, overview.GetProperty("plants")[0].GetProperty("id").GetGuid());
+        Assert.Equal(new[] { "checksheets.sheets.fill", "checksheets.sheets.view" },
+            overview.GetProperty("can").EnumerateArray().Select(x => x.GetString()!).Order().ToArray());
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await c.GetAsync($"/api/monitoring/plants/{fx.PlantA}/floor")).StatusCode);
+        using var monitor = await fx.SignInAsync(U.MonitorOnly);
+        Assert.Equal(HttpStatusCode.Forbidden, (await monitor.GetAsync("/api/checksheets/overview")).StatusCode);
+    }
+
+    [Fact]
     public async Task Open_redirect_is_refused_and_a_permitted_return_url_is_kept()
     {
         fx.RequireDb();

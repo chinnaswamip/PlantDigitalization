@@ -473,7 +473,7 @@ public class AuditCompatibilityTests
 /// <summary>Modules may reference the platform contracts only: never the core, the host, or another module.</summary>
 public class ModuleBoundaryTests
 {
-    public static TheoryData<Type> Modules => new() { typeof(MonitoringPortalModule), typeof(SampleModule) };
+    public static TheoryData<Type> Modules => new() { typeof(MonitoringPortalModule), typeof(SampleModule), typeof(PlantDigitalization.Modules.CheckSheets.CheckSheetsModule) };
 
     [Theory]
     [MemberData(nameof(Modules))]
@@ -486,7 +486,7 @@ public class ModuleBoundaryTests
     [Fact]
     public void Every_module_permission_is_inside_its_namespace()
     {
-        foreach (var module in new IPortalModule[] { new MonitoringPortalModule(), new SampleModule() })
+        foreach (var module in new IPortalModule[] { new MonitoringPortalModule(), new SampleModule(), new PlantDigitalization.Modules.CheckSheets.CheckSheetsModule() })
             Assert.All(module.Permissions, p => Assert.StartsWith(module.Info.Key + ".", p.Key));
     }
 }
