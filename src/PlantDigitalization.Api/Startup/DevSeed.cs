@@ -85,9 +85,11 @@ public static class DevSeed
         await UserAsync("checks.user", "Rohit Sharma", (op.Id, false));
         await UserAsync("checks.manager", "Prakash Rao", (mgr.Id, false));
         await UserAsync("checks.admin", "Check Sheet Admin", (adm.Id, false));
-        // example addresses, so the emails can be seen in development (Email:Mode Pickup writes them as .eml files)
+        // development: every Check Sheets test user receives its emails in the shared test mailbox
+        const string testMailbox = "contact@traciumtech.com";
         foreach (var n in new[] { "checks.user", "checks.manager", "checks.admin" })
-            if (await users.FindByNameAsync(n) is { Email: null } u) { u.Email = n + "@example.test"; await users.UpdateAsync(u); }
+            if (await users.FindByNameAsync(n) is { } u && (u.Email is null || u.Email.EndsWith("@example.test", StringComparison.OrdinalIgnoreCase)))
+            { u.Email = testMailbox; await users.UpdateAsync(u); }
         await UserAsync("no.module", "No Module User");
         await CheckSheetProfilesAsync(sp, plant.Id, users, log);
         AccessService.InvalidateAll();
