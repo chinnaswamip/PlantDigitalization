@@ -52,21 +52,50 @@ public sealed class ValidationFilter : IEndpointFilter
         foreach (var arg in context.Arguments)
         {
             if (arg is null || !IsModel(arg.GetType())) continue;
-            var results = new List<System.ComponentModel.DataAnnotations.ValidationResult>();
-            if (System.ComponentModel.DataAnnotations.Validator.TryValidateObject(arg, new System.ComponentModel.DataAnnotations.ValidationContext(arg), results, validateAllProperties: true))
-                continue;
-            var errors = results
-                .SelectMany(r => (r.MemberNames.Any() ? r.MemberNames : new[] { "" }).Select(m => (Member: Camel(m), Message: r.ErrorMessage ?? "Invalid value.")))
-                .GroupBy(x => x.Member)
-                .ToDictionary(g => g.Key, g => g.Select(x => x.Message).ToArray());
-            return Results.ValidationProblem(errors);
+            var errors = new List<(string Member, string Message)>();
+            Validate(arg, "", errors, depth: 0);
+            if (errors.Count == 0) continue;
+            return Results.ValidationProblem(errors.GroupBy(x => x.Member).ToDictionary(g => g.Key, g => g.Select(x => x.Message).ToArray()));
         }
         return await next(context);
     }
 
-    /// <summary>Request models are our own classes and records; framework types (HttpContext, IFormFile, services) are skipped.</summary>
+    /// <summary>Validates the object, then every nested model and every model in a list property (to a sane depth).</summary>
+    private static void Validate(object model, string prefix, List<(string, string)> errors, int depth)
+    {
+        if (depth > 4) return;
+        var results = new List<System.ComponentModel.DataAnnotations.ValidationResult>();
+        System.ComponentModel.DataAnnotations.Validator.TryValidateObject(model, new System.ComponentModel.DataAnnotations.ValidationContext(model), results, validateAllProperties: true);
+        foreach (var r in results)
+            foreach (var m in r.MemberNames.DefaultIfEmpty(""))
+                errors.Add((prefix + Camel(m), r.ErrorMessage ?? "Invalid value."));
+
+        foreach (var prop in model.GetType().GetProperties())
+        {
+            if (prop.GetIndexParameters().Length > 0) continue;
+            var value = prop.GetValue(model);
+            if (value is null || value is string) continue;
+            var name = prefix + Camel(prop.Name);
+            if (IsModel(value.GetType())) Validate(value, name + ".", errors, depth + 1);
+            else if (value is System.Collections.IEnumerable list)
+            {
+                var i = 0;
+                foreach (var item in list)
+                {
+                    if (item is not null && IsModel(item.GetType())) Validate(item, $"{name}[{i}].", errors, depth + 1);
+                    if (++i > 1000) break;
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Request models are our own records (every request body in the portal is a record). Services, DbContexts and
+    /// framework types (HttpContext, IFormFile) are never inspected.
+    /// </summary>
     private static bool IsModel(Type t) =>
-        t.IsClass && t != typeof(string) && t.Namespace?.StartsWith("PlantDigitalization.", StringComparison.Ordinal) == true;
+        t.IsClass && t.Namespace?.StartsWith("PlantDigitalization.", StringComparison.Ordinal) == true
+        && t.GetMethod("<Clone>$") is not null;
 
     private static string Camel(string s) => s.Length == 0 ? s : char.ToLowerInvariant(s[0]) + s[1..];
 }

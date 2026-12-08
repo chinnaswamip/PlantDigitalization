@@ -51,6 +51,7 @@ public static class PlatformServiceCollectionExtensions
         services.TryAddSingleton<ISecondFactor, NoSecondFactor>();
         services.AddSingleton<IModuleDatabase, PlantModuleDatabase>();
         services.AddScoped<IOrganisationDirectory, OrganisationDirectory>();
+        services.AddScoped<IUserDirectory, UserDirectory>();
         services.Configure<Branding.BrandingOptions>(config.GetSection(Branding.BrandingOptions.SectionName));
         services.AddSingleton<IBrandingProvider, BrandingProvider>();
 

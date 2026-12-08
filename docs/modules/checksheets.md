@@ -1,82 +1,183 @@
-# Check Sheets module: requirements
+# Check Sheets module
 
-**Status:** the module shell is ready on branch `feature/checksheets`. The features are to be specified below.
+**Source of truth:** the customer-approved prototype `YKK_Plant_Portal-V-final.html`. Its design and flow after sign-in are reproduced exactly; sign-in itself is the portal's.
 
-## Ready now
+**Branch:** `checksheets`, cut from `develop`. Merged to `develop`, then to `main` (the build branch), when complete.
 
-| Part | Where |
-|---|---|
-| Module in the launcher ("Check Sheets", key `checksheets`, page `/checksheets`, API `/api/checksheets`) | `src/PlantDigitalization.Modules.CheckSheets/CheckSheetsModule.cs` |
-| Permissions (draft, see section 2) | `CheckSheetPermissions` in the same file |
-| Data scope types: plant, section, line, own | same file |
-| Own database schema `checksheets` (no tables yet) | `Data/CheckSheetsDbContext.cs` |
-| API with one endpoint (`GET /overview`: your plants and what you may do) | `Endpoints/CheckSheetEndpoints.cs` |
-| Web start page, loaded only for users with access | `web/src/modules/checksheets/index.tsx` |
-| Development user `checks.user` (lands straight in Check Sheets) | `src/PlantDigitalization.Api/Startup/DevSeed.cs` |
-| Tests: every endpoint 401/403, module boundary, launcher and landing | `tests/PlantDigitalization.Tests` |
+## 1. Requirement analysis
 
-Machine Monitoring stays as it is, as a separate module. The two modules don't share tables. If Check Sheets needs machines, from the list or a machine's status, the core publishes a small interface for it (see `docs/architecture.md` §2).
+### Users and roles
 
-## What to decide
+The prototype's three roles become module permissions held through portal roles:
 
-Answer what applies and leave the rest blank. Short answers are fine.
-
-### 1. Who uses it
-- [ ] The roles involved (for example operator, line in-charge, quality, supervisor, admin). What does each do?
-- [ ] Is it per plant, per line, or per machine? Should an operator see only their own line or machines?
-- [ ] Which languages? (The demo had Punjabi.)
-- [ ] Which devices? (Shop-floor tablet, phone, PC, wall display.) Does it need to work offline?
-
-### 2. Permissions (draft)
-
-| Key | Meaning | Keep / change? |
+| Prototype role | Does | Permissions |
 |---|---|---|
-| `checksheets.sheets.view` | See filled sheets and results in scope | |
-| `checksheets.sheets.fill` | Fill the sheets that are due | |
-| `checksheets.sheets.review` | Review or approve other people's sheets | |
-| `checksheets.templates.manage` | Create and change templates | |
-| `checksheets.reports.export` | Download reports | |
+| Operator | Fills the check sheets mapped to them, on their assigned shift; sees My Submissions | `checksheets.sheets.view`, `checksheets.entries.create` |
+| Manager | Approves or sends back their team's sheets (the operators whose approver they are) | `…sheets.view`, `…entries.approve`, `…reports.export` |
+| Admin | Dashboard, Analytical View, Admin Settings; sees and decides every team's sheets | all six, including `…dashboard.view` and `…settings.manage` |
 
-### 3. Templates (the blank sheet)
-- [ ] Examples of real sheets: a photo or an Excel file of each paper sheet.
-- [ ] Item types: OK/Not OK, number with limits (min/max, unit), text, choice list, photo, signature, other?
-- [ ] Which items are mandatory, and what does "out of limit" trigger?
-- [ ] Who may change a template? Do changes need versions, so old filled sheets keep the old version?
+**What each user carries** (module profile, admin-managed):
+- employee ID and designation;
+- department;
+- assigned shift (A, B or C), or General for managers and admins, who see all shifts;
+- the engineer auto-filled on their sheets;
+- their approver;
+- the sheets mapped to them (operators).
 
-### 4. When sheets are due
-- [ ] Frequency: per shift, every N hours, daily, weekly, at start-up or changeover, on demand?
-- [ ] For what: plant, line, machine, product?
-- [ ] Grace time before a sheet counts as missed or late, and who is told?
+**Sign-in:** the user name and password stay in the portal. The prototype's department and shift pickers on the sign-in page become the user's assigned values.
 
-### 5. Filling
-- [ ] Is a sheet filled in one go, or saved and finished later?
-- [ ] Can a submitted sheet be corrected, and by whom? (Every change is audited.)
-- [ ] Scanning: QR on the machine or on the sheet to open it?
-- [ ] Attachments: photos of defects? (Uploads are checked by the core: type, size, no macros.)
+### The 20 controlled forms, in five categories
 
-### 6. Review and approval
-- [ ] Does every sheet need a review, or only sheets with a failed item?
-- [ ] How many levels (for example line in-charge, then quality)? Can a sheet be sent back with a note?
-- [ ] (Built into the platform: nobody approves their own sheet, and every status change is audited.)
+| Category | Forms |
+|---|---|
+| QUALITY (13) | IVAF 05/04, 03/04, 10/04 Top Stop Thickness; 02/02, 04/02, 08/01 Bottom Stop Thickness; 14/02, 13/03, 09/02 Insert & Retainer Pin Thickness; 12/01, 11/01, 07/01 Cord Thickness; 17/01 Slider Tape Path |
+| ATTRIBUTE (2) | IVAF 01/04 A1–A5 with E1 safety checks; IVAF 06/03 After Adjustment A1–A5 |
+| INSPECTION (3) | IVAF 36/01 Cooling Fan & Filter Mat; IVSF 84/00 Daily 5S Inspection; IVAF 26/04 Slider Changing Record |
+| BREAKDOWN (1) | IVAF 32/01 Machine Breakdown Sheet (also rolls up into the Breakdown / PM Record) |
+| WASTE (1) | IVAF 25/01 Daily Waste Record |
 
-### 7. Follow-up on failures
-- [ ] Does a failed item raise an action or ticket? Who owns it, and how is it closed?
-- [ ] Does it stop the machine or line (a signal to Machine Monitoring)?
+Each quality sheet has:
+- a measurement spec (nominal ± tolerance, printed scale and step);
+- operator check points, and engineering check points (daily, weekly or monthly);
+- checked-by per shift, production per shift (1000 pcs), E1 sign;
+- monthly sign-off boxes and notes.
 
-### 8. Views and reports
-- [ ] Today's board: due, done, late, missed, failed, by line or machine.
-- [ ] History of one sheet, machine or line; trends for measured values.
-- [ ] Exports (Excel, PDF), and what goes in them.
-- [ ] A Home card: what should it show?
+### Screens (after sign-in), as approved
 
-### 9. Data and retention
-- [ ] How long are filled sheets kept? Do they need to be printable for audits (customer, ISO, IATF)?
-- [ ] Is existing data to be imported? (Excel or paper history?)
+| Menu | Screen | Who |
+|---|---|---|
+| Dashboard | Compliance gauge, submissions, defects, downtime, today's coverage (sheet × shift), recent NOK, breakdown and waste snapshots; filters for department, category, sheet, shift, M/C and operator; sheet focus with readings chart and Cpk | Admin |
+| Analytical View | OK/NOK donut, submissions by group, breakdowns by category and type, measurement capability (Cpk), waste by category, 14-day trend | Admin |
+| Data Entry ▾ | By category, then sheet. Every entry form has the same parts, listed below. | Operator / all |
+| Check Sheets ▾ | Monthly sheet per category and sheet, by machine and month: drawn on the original paper form (A4 landscape) with values in the boxes; digital view and submissions below; monthly sign-off; print and PDF | All |
+| Reports ▾ | All Records, All Ticks Log, Machine Wise, Date Wise, Operator Wise, NOK / Defects, Photo Evidence, Breakdown / PM Record. Global date filter (Today, Week, Month, All, Range); export CSV / Excel. | All |
+| Approvals ▾ | Approval Inbox (Pending, Approved, Sent back, All; bulk approve; approve or send back with a remark); My Submissions (resubmit) | Manager & admin / operator |
+| Admin Settings | Users & access (employee ID, designation, department, shift, engineer, approver, status, sheet mapping); shift timings; departments & their sheets | Admin |
 
-## Reference: the GNA demo
+**Parts of every entry form:**
+- user bar (name, shift, department, engineer, authorised by, date);
+- show/hide options and "how to fill" steps;
+- category and sheet pickers;
+- detail tiles;
+- measured values picked from the standard range, with Above/Below standard requiring the value, a reason and remarks;
+- ✓/✗ (or OK/NG) per point, with a mandatory reason for every ✗;
+- remarks, optional photos, the entry summary panel, a sticky submit bar on tablets, and recently filled records.
 
-Branch `demo` has a simple check sheet feature that can be reused as a starting point:
-- **Templates:** items of type OK/Not OK or number with limits, with a frequency (per shift or interval) and a grace time.
-- **Filling** per machine; **Check Reports**; Punjabi names; **QR scanning**.
+### Rules (enforced on the server)
 
-Say which parts to bring over.
+**Who can submit what:**
+- An operator logs only sheets mapped to them, only on their assigned shift, and grid sheets only for today.
+- No date in the future.
+
+**Grid sheets:**
+- Every check point is answered; optional (engineering, E1) sections allow "not checked".
+- Every ✗ has a reason; "Other" also needs details.
+- Readings, at most 10 per entry:
+  - in standard, or Above / Below standard;
+  - out-of-standard readings need the actual value (on the correct side of the limit), a reason and remarks.
+- Engineer name is required when any engineering point is checked.
+- Checked By, E1 Sign or Line Incharge are required as each sheet defines.
+
+**Slider, Breakdown, Waste:**
+- Slider: every point is confirmed by the operator and the line incharge.
+- Breakdown: at least one problem category. The type is derived from minutes lost: Minor < 15, Medium 15–45, Major > 45.
+- Waste: quantities ≥ 0.
+
+**Approval:**
+- Submitted → pending with the operator's approver (profile, else the department head).
+- The approver (or an admin) approves, or sends back with a remark.
+- The operator resubmits.
+- Nobody decides their own sheet. Every step is in the history and the audit log.
+
+### Devices
+
+10–11" Lenovo Android tablets (portrait and landscape), laptops and desktop browsers:
+- touch targets ≥ 44 px, 16 px inputs;
+- the menu becomes a drawer ≤ 1100 px, with a bottom tab bar on phones;
+- a sticky submit bar on entry forms;
+- monthly sheets scale to the screen and print on A4 landscape.
+
+## 2. Database design (schema `checksheets`)
+
+```mermaid
+erDiagram
+    categories ||--o{ templates : groups
+    templates ||--o| template_specs : measures
+    templates ||--o{ template_sections : has
+    template_sections ||--o{ template_points : has
+    templates ||--o{ template_notes : notes
+    templates ||--o{ template_signoff_roles : "sign boxes"
+    departments ||--o{ department_templates : uses
+    templates ||--o{ department_templates : in
+    departments ||--o{ user_profiles : employs
+    user_profiles ||--o{ user_templates : "mapped sheets"
+    templates ||--o{ submissions : "filled as"
+    machines ||--o{ submissions : on
+    departments ||--o{ submissions : of
+    submissions ||--o{ submission_responses : answers
+    submissions ||--o{ submission_readings : readings
+    submissions ||--o{ submission_photos : photos
+    submissions ||--o{ submission_history : history
+    submissions ||--o| slider_details : slider
+    submissions ||--o| breakdown_details : breakdown
+    breakdown_details ||--o{ breakdown_problems : categories
+    breakdown_categories ||--o{ breakdown_problems : is
+    submissions ||--o{ waste_quantities : waste
+    waste_categories ||--o{ waste_quantities : is
+    templates ||--o{ monthly_signoffs : "signed"
+```
+
+**Global masters (controlled documents):**
+
+| Table | Holds |
+|---|---|
+| `categories` | QUALITY, ATTRIBUTE, INSPECTION, BREAKDOWN, WASTE (menu groups, icons, order) |
+| `templates` | One row per form: stable key (`ivaf05`), doc code, w.e.f., title, name, category, form kind (`grid`, `five_s`, `slider`, `breakdown`, `waste`), and the layout flags of the approved portal (shift-based, symbol mode, checked-by, production, E1 sign, line incharge, item row, separate M/C No., …) |
+| `template_specs` | Measured characteristic: nominal, + / − tolerance, scale min/max, step, unit. Min and max are derived. |
+| `template_sections`, `template_points` | Sections (operators, engineering, E1 & above, 5S areas, slider points) and their points: frequency (daily / weekly / monthly), check or number with limits, second-language name |
+| `template_notes`, `template_signoff_roles` | The printed notes and monthly sign-off boxes |
+| `reasons` | ✗ reasons (`nok`) and out-of-standard reasons (`oos`); "Other" needs details |
+| `waste_categories`, `breakdown_categories` | The ten waste columns with responsibility; S/P/H/E/M/O |
+
+**Plant masters:**
+
+| Table | Holds |
+|---|---|
+| `departments` | Code, name, head (default approver), default engineer |
+| `department_templates` | Sheets used by the department |
+| `shifts` | A, B, C with start/end times and symbols √ ○ △ |
+| `machines` | M/C type, M/C Sr. No., type (CLOSE DEVELOP / OPEN DEVELOP / MODULE); code shown as "F4100801-M / 67" |
+| `items` | 3VS … 08VS C/O/M |
+| `user_profiles` | Per portal user: employee ID, designation, department, shift (null = General), engineer, approver, "all department sheets" |
+| `user_templates` | Operator sheet mapping |
+
+**Transactions:**
+
+| Table | Holds |
+|---|---|
+| `submissions` | One filled form. Record no. (sequence, shown CS-000123), plant, department, template, kind, date, shift, item, machine (id and text as written), M/C No., checked by, engineer, E1 sign, line incharge, production, remarks, submitted by, approver (id and name), status, decision (by, at, remark), row version |
+| `submission_responses` | One answer per point (two on the slider: operator and line incharge). Point id, and section and point name as written, frequency, type, result (ok / nok / na), value, remark, reason, details. |
+| `submission_readings` | Samples: value, status (ok / above / below), reason, remarks |
+| `submission_photos` | Stored files of the portal's secure upload service. Images only, checked by content. |
+| `submission_history` | Submitted, approved, sent back, resubmitted: who, when, remark |
+| `slider_details`, `breakdown_details`, `breakdown_problems`, `waste_quantities` | Kind-specific values |
+| `monthly_signoffs` | Per sheet, month and subject (machine, or item on the waste record): role box, name, date, who entered it |
+
+**Design notes:**
+- **Names stay as written.** Names on a sheet (checked by, engineer …) are stored as text, and point names are copied into each answer, so a sheet prints the same years later even after a master changes.
+- **Seeding.** All 20 forms and the global masters are added at start-up when missing, and never overwrite later edits. Plant masters (VS Assembly, shifts, the 33-machine master, items) are added for plants listed in `CheckSheets:SeedPlants`.
+- **Scope.**
+  - Reads go through the `sheets.view` data scope: the plant, plus optional department or own rules.
+  - Approvals go through the approver rule.
+  - Operators see only sheets mapped to them.
+- **Paper forms.** The printed layouts (vector drawings of the 20 paper forms and the box coordinates) are static design assets in the web module. They are loaded only when a monthly sheet is opened.
+
+## 3. Delivery phases on branch `checksheets`
+
+| Phase | Content | Status |
+|---|---|---|
+| 1 | Database design, migration, seeding of the 20 forms and masters; API for bootstrap, submissions (all five kinds), photos, approvals, sign-offs, admin settings; tests | **Done** |
+| 2 | Web: the approved shell (top menu, drawer, bottom tabs), Data Entry for every form kind, Approvals and My Submissions, record dialog with history and photos | Next |
+| 3 | Monthly sheets on the original paper forms (print / PDF), digital view, sign-off | |
+| 4 | Dashboard, Analytical View, the 8 reports, CSV / Excel export | |
+| 5 | Admin Settings screens; review on a 10–11" Android tablet; merge to `develop`, then `main` | |

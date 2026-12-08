@@ -63,14 +63,14 @@ public sealed class LauncherTests(PortalApiFixture fx)
         Assert.Equal("/checksheets", login.GetProperty("redirect").GetString());
         Assert.Equal(new[] { "checksheets" }, ModuleKeys(await MeAsync(c)));
 
-        var overview = await c.GetJsonAsync<JsonElement>("/api/checksheets/overview");
-        Assert.Equal(fx.PlantA, overview.GetProperty("plants")[0].GetProperty("id").GetGuid());
-        Assert.Equal(new[] { "checksheets.sheets.fill", "checksheets.sheets.view" },
-            overview.GetProperty("can").EnumerateArray().Select(x => x.GetString()!).Order().ToArray());
+        var boot = await c.GetJsonAsync<JsonElement>($"/api/checksheets/plants/{fx.PlantA}/bootstrap");
+        Assert.Equal(new[] { "checksheets.entries.create", "checksheets.sheets.view" },
+            boot.GetProperty("me").GetProperty("can").EnumerateArray().Select(x => x.GetString()!).Order().ToArray());
+        Assert.Equal(20, boot.GetProperty("templates").GetArrayLength());
 
         Assert.Equal(HttpStatusCode.Forbidden, (await c.GetAsync($"/api/monitoring/plants/{fx.PlantA}/floor")).StatusCode);
         using var monitor = await fx.SignInAsync(U.MonitorOnly);
-        Assert.Equal(HttpStatusCode.Forbidden, (await monitor.GetAsync("/api/checksheets/overview")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await monitor.GetAsync($"/api/checksheets/plants/{fx.PlantA}/bootstrap")).StatusCode);
     }
 
     [Fact]

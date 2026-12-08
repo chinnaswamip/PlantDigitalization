@@ -10,6 +10,7 @@ using PlantDigitalization.Api.Startup;
 using PlantDigitalization.Modules.MachineMonitoring.Data;
 using PlantDigitalization.Modules.MachineMonitoring.Domain;
 using PlantDigitalization.Modules.Sample;
+using CsP = PlantDigitalization.Modules.CheckSheets.CheckSheetPermissions;
 using PlantDigitalization.Platform.Access;
 using PlantDigitalization.Platform.Data;
 using PlantDigitalization.Platform.Identity;
@@ -116,6 +117,11 @@ public sealed class PortalApiFixture : IAsyncLifetime
         public const string Lockout = "t.lockout";
         public const string Victim = "t.victim";               // for deactivation / password tests
         public const string Checks = "t.checks";               // check sheets filler in A: one module
+        public const string CsOperator = "t.cs.op";            // check sheets operator in A, A-shift, approver t.cs.mgr
+        public const string CsOperator2 = "t.cs.op2";          // operator mapped to the cooling-fan sheet only
+        public const string CsManager = "t.cs.mgr";            // approves t.cs.op's sheets
+        public const string CsManager2 = "t.cs.mgr2";          // another manager: not t.cs.op's approver
+        public const string CsAdmin = "t.cs.admin";            // check-sheet admin: all teams
     }
 
     public Guid UserId(string userName)
@@ -190,6 +196,27 @@ public sealed class PortalApiFixture : IAsyncLifetime
         var checks = await DevSeed.EnsureRoleAsync(db, DevSeed.CheckSheetsRole, "Check sheet filler",
             new[] { PlantDigitalization.Modules.CheckSheets.CheckSheetPermissions.View, PlantDigitalization.Modules.CheckSheets.CheckSheetPermissions.Fill }, now);
         await User(U.Checks, (checks.Id, a.Id));
+
+        // Check Sheets: standard masters for plant A, three roles, and profiles that link the operator to their manager.
+        var cs = sp.GetRequiredService<PlantDigitalization.Modules.CheckSheets.Data.CheckSheetsDbContext>();
+        await PlantDigitalization.Modules.CheckSheets.Data.MasterData.SeedPlantAsync(cs, a.Id, CancellationToken.None);
+        var mgrRole = await DevSeed.EnsureRoleAsync(db, DevSeed.CheckSheetsManagerRole, "Check sheet manager",
+            new[] { CsP.View, CsP.Approve, CsP.Export }, now);
+        var admRole = await DevSeed.EnsureRoleAsync(db, DevSeed.CheckSheetsAdminRole, "Check sheet admin", CsP.All.Select(p => p.Key).ToArray(), now);
+        var opId = await User(U.CsOperator, (checks.Id, a.Id));
+        var op2Id = await User(U.CsOperator2, (checks.Id, a.Id));
+        var mgrId = await User(U.CsManager, (mgrRole.Id, a.Id));
+        await User(U.CsManager2, (mgrRole.Id, a.Id));
+        await User(U.CsAdmin, (admRole.Id, a.Id));
+        var dept = await cs.Departments.FirstAsync(d => d.PlantId == a.Id);
+        var fan = await cs.Templates.FirstAsync(t => t.Key == "ivaf36");
+        cs.UserProfiles.Add(new PlantDigitalization.Modules.CheckSheets.Domain.UserProfile
+        { UserId = opId, PlantId = a.Id, EmployeeId = "24194", Designation = "Permanent Operator", DepartmentId = dept.Id, ShiftCode = "A", EngineerName = "Naveen Kumar", ApproverUserId = mgrId, AllSheets = true });
+        var p2 = new PlantDigitalization.Modules.CheckSheets.Domain.UserProfile
+        { UserId = op2Id, PlantId = a.Id, EmployeeId = "24195", Designation = "Permanent Operator", DepartmentId = dept.Id, ShiftCode = "A", ApproverUserId = mgrId };
+        p2.Templates.Add(new PlantDigitalization.Modules.CheckSheets.Domain.UserTemplate { UserId = op2Id, TemplateId = fan.Id });
+        cs.UserProfiles.Add(p2);
+        await cs.SaveChangesAsync();
         await db.SaveChangesAsync();
         AccessService.InvalidateAll();
     }

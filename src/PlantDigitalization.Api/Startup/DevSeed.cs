@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using PlantDigitalization.Modules.Sample;
+using CS = PlantDigitalization.Modules.CheckSheets.CheckSheetPermissions;
 using PlantDigitalization.Platform.Access;
 using PlantDigitalization.Platform.Data;
 using PlantDigitalization.Platform.Identity;
@@ -16,7 +17,7 @@ namespace PlantDigitalization.Api.Startup;
 /// <item><c>dev.admin</c>: Super Admin (every module and Administration).</item>
 /// <item><c>single.module</c>: Supervisor in the DEV plant, so Machine Monitoring only; lands straight in it.</item>
 /// <item><c>multi.module</c>: Supervisor plus Sample requester, so two modules; lands on Home.</item>
-/// <item><c>checks.user</c>: Check sheet filler in the DEV plant; lands straight in Check Sheets.</item>
+/// <item><c>checks.user</c> (operator, A-shift), <c>checks.manager</c> (approves), <c>checks.admin</c>: Check Sheets only.</item>
 /// <item><c>no.module</c>: no roles; sees "No modules assigned".</item>
 /// </list>
 /// </summary>
@@ -77,11 +78,44 @@ public static class DevSeed
             var requester = await db.PortalRoles.Where(r => r.Key == RequesterRole).Select(r => r.Id).FirstAsync();
             await UserAsync("multi.module", "Multi Module User", (Roles.SupervisorId, false), (requester, false));
         }
-        var checks = await EnsureRoleAsync(db, CheckSheetsRole, "Check sheet filler",
-            new[] { PlantDigitalization.Modules.CheckSheets.CheckSheetPermissions.View, PlantDigitalization.Modules.CheckSheets.CheckSheetPermissions.Fill }, now);
-        await UserAsync("checks.user", "Check Sheets User", (checks.Id, false));
+        // Check Sheets: operator fills, manager approves the team's sheets, admin runs dashboard, analytics and settings.
+        var op = await EnsureRoleAsync(db, CheckSheetsRole, "Check sheet operator", new[] { CS.View, CS.Fill }, now);
+        var mgr = await EnsureRoleAsync(db, CheckSheetsManagerRole, "Check sheet manager", new[] { CS.View, CS.Approve, CS.Export }, now);
+        var adm = await EnsureRoleAsync(db, CheckSheetsAdminRole, "Check sheet admin", CS.All.Select(p => p.Key).ToArray(), now);
+        await UserAsync("checks.user", "Rohit Sharma", (op.Id, false));
+        await UserAsync("checks.manager", "Prakash Rao", (mgr.Id, false));
+        await UserAsync("checks.admin", "Check Sheet Admin", (adm.Id, false));
         await UserAsync("no.module", "No Module User");
+        await CheckSheetProfilesAsync(sp, plant.Id, users, log);
         AccessService.InvalidateAll();
+    }
+
+    public const string CheckSheetsManagerRole = "checksheets-manager";
+    public const string CheckSheetsAdminRole = "checksheets-admin";
+
+    /// <summary>The DEV plant gets the standard check-sheet masters, and the test users realistic profiles.</summary>
+    private static async Task CheckSheetProfilesAsync(IServiceProvider sp, Guid plantId, UserManager<AppUser> users, ILogger log)
+    {
+        var db = sp.GetRequiredService<PlantDigitalization.Modules.CheckSheets.Data.CheckSheetsDbContext>();
+        await PlantDigitalization.Modules.CheckSheets.Data.MasterData.SeedPlantAsync(db, plantId, CancellationToken.None);
+        var dept = await db.Departments.FirstAsync(d => d.PlantId == plantId);
+        var manager = await users.FindByNameAsync("checks.manager");
+        if (manager is not null && dept.HeadUserId is null) dept.HeadUserId = manager.Id;
+
+        async Task ProfileAsync(string userName, string emp, string designation, string? shift, string? engineer)
+        {
+            if (await users.FindByNameAsync(userName) is not { } u || await db.UserProfiles.AnyAsync(p => p.UserId == u.Id)) return;
+            db.UserProfiles.Add(new PlantDigitalization.Modules.CheckSheets.Domain.UserProfile
+            {
+                UserId = u.Id, PlantId = plantId, EmployeeId = emp, Designation = designation, DepartmentId = dept.Id, ShiftCode = shift,
+                EngineerName = engineer, ApproverUserId = userName == "checks.user" ? manager?.Id : null, AllSheets = true, UpdatedUtc = DateTime.UtcNow,
+            });
+        }
+        await ProfileAsync("checks.user", "24194", "Permanent Operator", "A", "Naveen Kumar");
+        await ProfileAsync("checks.manager", "M0001", "Section Manager", null, null);
+        await ProfileAsync("checks.admin", "A0001", "Plant Manager", null, null);
+        await db.SaveChangesAsync();
+        log.LogInformation("Check-sheet masters and test profiles ready for the DEV plant");
     }
 
     public static async Task<Role> EnsureRoleAsync(PlatformDbContext db, string key, string name, string[] permissions, DateTime now)

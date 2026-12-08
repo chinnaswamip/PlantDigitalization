@@ -56,15 +56,22 @@ public interface ISafeSpreadsheetReader
 /// <summary>Serves a stored file safely: attachment only, exact content type, sandboxed, never cached.</summary>
 public static class SafeFileResults
 {
-    public static IResult Attachment(StoredFileInfo info, Stream content) => new AttachmentResult(info, content);
+    public static IResult Attachment(StoredFileInfo info, Stream content) => new AttachmentResult(info, content, inline: false);
 
-    private sealed class AttachmentResult(StoredFileInfo info, Stream content) : IResult
+    /// <summary>
+    /// Shows a verified raster image (PNG, JPEG, WEBP) inline, for thumbnails and photo viewers. Anything else is
+    /// still sent as an attachment. Same sandbox, nosniff and no-store headers.
+    /// </summary>
+    public static IResult InlineImage(StoredFileInfo info, Stream content) =>
+        new AttachmentResult(info, content, inline: info.ContentType is "image/png" or "image/jpeg" or "image/webp");
+
+    private sealed class AttachmentResult(StoredFileInfo info, Stream content, bool inline) : IResult
     {
         public async Task ExecuteAsync(HttpContext http)
         {
             var h = http.Response.Headers;
             h.ContentType = info.ContentType;
-            var disposition = new Microsoft.Net.Http.Headers.ContentDispositionHeaderValue("attachment");
+            var disposition = new Microsoft.Net.Http.Headers.ContentDispositionHeaderValue(inline ? "inline" : "attachment");
             disposition.SetHttpFileName(info.OriginalName);
             h.ContentDisposition = disposition.ToString();
             h["X-Content-Type-Options"] = "nosniff";
