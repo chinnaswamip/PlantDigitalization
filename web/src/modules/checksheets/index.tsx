@@ -13,6 +13,8 @@ import { ApprovalsPage, MySubmissionsPage } from './approvals/Approvals';
 import { RecordDialogHost } from './approvals/RecordDialog';
 import { Pending } from './Pending';
 import { SheetPage } from './sheet/SheetPage';
+import { ReportPage, type ReportKey } from './reports/Reports';
+import { AnalyticsPage, DashboardPage } from './dashboard/Dashboard';
 
 /** Check Sheets, mounted by the portal at /checksheets/*. Design and flow of the approved portal (V-final). */
 export default function CheckSheetsModule() {
@@ -193,9 +195,9 @@ function Shell({ toastMsg }: { toastMsg: string | null }) {
               <Route path="my-submissions" element={<MySubmissionsPage />} />
               <Route path="sheet" element={<FirstSheet mode="sheet" />} />
               <Route path="sheet/:key" element={<SheetPage />} />
-              <Route path="dashboard" element={<Pending title="Dashboard" phase={4} />} />
-              <Route path="analytics" element={<Pending title="Analytical View" phase={4} />} />
-              {reports.map(([k, l]) => <Route key={k} path={k} element={<Pending title={l} phase={4} />} />)}
+              <Route path="dashboard" element={can(P.Dashboard) ? <DashboardPage /> : <Navigate to="/checksheets" replace />} />
+              <Route path="analytics" element={can(P.Dashboard) ? <AnalyticsPage /> : <Navigate to="/checksheets" replace />} />
+              {reports.map(([k]) => <Route key={k} path={k} element={can(P.View) ? <ReportPage key={k} report={k as ReportKey} /> : <Navigate to="/checksheets" replace />} />)}
               <Route path="settings" element={<Pending title="Admin Settings" phase={5} />} />
               <Route path="*" element={<Navigate to="." replace />} />
             </Routes>

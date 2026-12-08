@@ -21,7 +21,8 @@ export interface PResp { sec: string; point: string; role: string; result: strin
 export interface PS {
   id: string; date: string; shift: string; item: string; mc: string; mcNo: string; checkedBy: string; engineerName: string; e1Sign: string;
   lineIncharge: string; production: number | null; remarks: string; readings: number[]; readingsMeta: { value: number; status: string; reason: string | null; remark: string | null }[];
-  responses: PResp[]; photos: number; status: string; by: string;
+  responses: PResp[]; photos: number; photoList: { id: string; fileName: string }[]; status: string; by: string;
+  tplId: string; deptId: string | null; kind: string; recNo: number;
   // slider
   time: string; from: string; to: string; operator: string; sign: string; checks: { point: string; op: string; li: string; reason: string | null }[];
   // breakdown
@@ -50,7 +51,8 @@ export function toPS(r: Rec, boot: Boot): PS {
     remarks: r.remarks ?? '', readings: r.readings.map((x) => +x.value), readingsMeta: r.readings.map((x) => ({ value: +x.value, status: x.status, reason: x.reason, remark: x.remark })),
     responses: r.responses.map((x) => ({ sec: x.sec, point: x.point, role: x.role, result: x.result, value: x.value, remark: x.remark,
       reason: x.reason ? x.reason.replace(/ \((write details|explain in remarks)\)$/, '') + (x.reasonDetail ? ': ' + x.reasonDetail : '') : null })),
-    photos: r.photos.length, status: r.status, by: r.submittedByName,
+    photos: r.photos.length, photoList: r.photos, status: r.status, by: r.submittedByName,
+    tplId: r.templateId, deptId: r.departmentId, kind: r.formKind, recNo: r.recordNo,
     time: r.slider?.time.slice(0, 5) ?? '', from: r.slider?.from ?? '', to: r.slider?.to ?? '', operator: r.slider?.operator ?? '', sign: r.slider?.sign ?? (r.formKind === 'waste' ? r.checkedBy ?? '' : ''),
     checks: r.formKind === 'slider' ? pts.map((p) => {
       const op = r.responses.find((x) => x.point === p && x.role === 'op'), li = r.responses.find((x) => x.point === p && x.role === 'li');
