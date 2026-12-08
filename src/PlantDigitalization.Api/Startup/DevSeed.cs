@@ -28,7 +28,7 @@ public static class DevSeed
     public const string ApproverRole = "sample-approver";
     public const string CheckSheetsRole = "checksheets-filler";
 
-    public static async Task SeedAsync(IServiceProvider sp, string? password, ILogger log)
+    public static async Task SeedAsync(IServiceProvider sp, string? password, ILogger log, string? plantName = null)
     {
         if (string.IsNullOrWhiteSpace(password))
         {
@@ -43,7 +43,7 @@ public static class DevSeed
         var plant = await db.Plants.Include(p => p.Sections).ThenInclude(s => s.Lines).FirstOrDefaultAsync(p => p.Code == PlantCode);
         if (plant is null)
         {
-            plant = new Plant { Code = PlantCode, Name = "Development Plant", TimeZone = "Asia/Kolkata", CreatedUtc = now };
+            plant = new Plant { Code = PlantCode, Name = string.IsNullOrWhiteSpace(plantName) ? "Development Plant" : plantName.Trim(), TimeZone = "Asia/Kolkata", CreatedUtc = now };
             var section = new Section { PlantId = plant.Id, Name = "Assembly", SortOrder = 1 };
             section.Lines.Add(new Line { SectionId = section.Id, Code = "L1", Name = "Line 1", SortOrder = 1 });
             section.Lines.Add(new Line { SectionId = section.Id, Code = "L2", Name = "Line 2", SortOrder = 2 });

@@ -35,8 +35,9 @@ public static class DatabaseInitializer
 
         await EnsureSuperAdminAsync(sp, config, log);
 
-        if (app.Environment.IsDevelopment() && config.GetValue("Seed:TestUsers", false))
-            await DevSeed.SeedAsync(sp, config["Seed:Password"], log);
+        // Development, and the "Demo" environment of a demo server (which otherwise behaves like production)
+        if ((app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Demo")) && config.GetValue("Seed:TestUsers", false))
+            await DevSeed.SeedAsync(sp, config["Seed:Password"], log, config["Seed:PlantName"]);
     }
 
     private static async Task EnsureSuperAdminAsync(IServiceProvider sp, IConfiguration config, ILogger log)

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.HttpOverrides;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication;
@@ -98,7 +99,9 @@ if (OperatingSystem.IsWindows()) dp.ProtectKeysWithDpapi(protectToLocalMachine: 
 services.AddAntiforgery(o =>
 {
     o.HeaderName = "X-XSRF-TOKEN";
-    o.Cookie.Name = ".PlantDigitalization.Antiforgery";
+    o.Cookie.Name = config["Auth:AntiforgeryCookieName"] is { Length: > 0 } afName ? afName : ".PlantDigitalization.Antiforgery";
+    // several instances on one domain (behind a reverse proxy, each under its own path) keep their own cookie
+    if (config["PathBase"] is { Length: > 0 } afPath) o.Cookie.Path = afPath;
     o.Cookie.SameSite = SameSiteMode.Strict;
     o.Cookie.HttpOnly = true;
     o.Cookie.SecurePolicy = builder.Environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
@@ -150,7 +153,19 @@ services.AddSingleton<INotificationHandler, MachineStateBroadcaster>();
 services.AddSingleton<INotificationHandler, ConfigBroadcaster>();
 if (config.GetValue("Ingestion:RunInApi", false)) services.AddMachineIngestion();
 
+// Behind a reverse proxy (nginx) on this machine: take the client address and https from its X-Forwarded headers.
+// Only proxies on the loopback network are trusted (the default), so a client cannot forge its own address.
+services.Configure<ForwardedHeadersOptions>(o =>
+{
+    o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    o.ForwardLimit = 1;
+});
+
 var app = builder.Build();
+
+if (config.GetValue("ForwardedHeaders:Enabled", false)) app.UseForwardedHeaders();
+// Hosted under a sub-path of a shared domain (e.g. /pds); IIS sets this itself, a reverse proxy needs it here.
+if (config["PathBase"] is { Length: > 0 } pathBase) app.UsePathBase(pathBase);
 
 await DatabaseInitializer.InitialiseAsync(app);
 
