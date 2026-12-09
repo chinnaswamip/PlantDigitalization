@@ -11,7 +11,6 @@ namespace PlantDigitalization.Modules.CheckSheets.Data;
 public static class MasterData
 {
     private const string Dept = "VISLON ASSEMBLY";
-    private const string TitleAdj = "QUALITY CHECK SHEET - AFTER ADJUSTMENT CROSS CHECKED BY E1 & Above";
     private const string TitleQc = "QUALITY CHECK SHEET";
 
     private static readonly string[] NoteStd =
@@ -77,7 +76,8 @@ public static class MasterData
     private sealed record T(string Key, string Code, string Wef, string Category, string Name, S[] Sections)
     {
         public string Kind { get; init; } = FormKinds.Grid;
-        public string Title { get; init; } = TitleAdj;
+        // The printed forms in use (scan of Nov 2026) all carry the plain title.
+    public string Title { get; init; } = TitleQc;
         public string PrintedDept { get; init; } = Dept;
         public string? Item { get; init; }
         public string? Mc { get; init; }

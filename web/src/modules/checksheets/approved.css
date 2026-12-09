@@ -935,7 +935,11 @@
 .ykk-cs .ppage .pk.tx{font-size:10.5px}
 .ykk-cs .ppage .pv{font-size:9.6px;color:#0A3A8C}
 .ykk-cs .ppage .pv.sm{font-size:8.4px}.ykk-cs .ppage .pv.xs{font-size:7.2px}
+/* Production figures (e.g. 12.78) must fit a day column, as operators write them small on paper. */
+.ykk-cs .ppage .pv.num{letter-spacing:-.4px}
 .ykk-cs .ppage .po.pt{font-size:11px;color:#0A3A8C}
+.ykk-cs .ppage .po.pt.fit{overflow:hidden;text-overflow:ellipsis;display:block;text-align:left;line-height:1.6}
+.ykk-cs .ppage .po.pt.tight{font-size:8.5px;letter-spacing:-.3px}
 .ykk-cs .ppage .prow{font-size:7.4px;font-weight:700;color:#0A3A8C}
 .ykk-cs .ppage .pn{font-size:11px}.ykk-cs .ppage .pd{font-size:8.5px}
 .ykk-cs .ppage .ft.stamp{border-width:1.6px}

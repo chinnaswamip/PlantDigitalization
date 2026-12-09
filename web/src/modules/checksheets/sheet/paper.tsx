@@ -26,7 +26,11 @@ export function makePaper(P: PaperData) {
   const box = (x0: number, y0: number, x1: number, y1: number): CSSProperties => ({ left: PX(x0), top: PY(y0), width: PX(x1 - x0), height: PY(y1 - y0) });
   const bx = (x0: number, y0: number, x1: number, y1: number, h: ReactNode, cls = ''): ReactNode =>
     (h === '' || h == null || h === false ? null : <div className={`po ${cls}`} style={box(x0, y0, x1, y1)}>{h}</div>);
-  const txt = (x: number, y: number, h: string): ReactNode => (h ? <div className="po pt" style={{ left: PX(x + 16), top: PY(y - 17), height: PY(19) }}>{h}</div> : null);
+  // maxX: where the next printed label starts, so a long value (e.g. a long M/C code) shrinks instead of running into it.
+  const txt = (x: number, y: number, h: string, maxX?: number): ReactNode => (h
+    ? <div className={`po pt${maxX ? ' fit' : ''}${maxX && h.length > (maxX - x - 16) / 9 ? ' tight' : ''}`}
+      style={{ left: PX(x + 16), top: PY(y - 17), height: PY(19), ...(maxX ? { width: PX(maxX - x - 16) } : {}) }} title={h}>{h}</div>
+    : null);
   const pv = (v: ReactNode, cls = 'sm') => <span className={`pv ${cls}`}>{v}</span>;
   const mkRes = (list: ({ result: string } | undefined)[]) => {
     const r = list.filter((x): x is { result: string } => !!x && !!x.result && x.result !== 'na');
@@ -69,7 +73,18 @@ export function makePaper(P: PaperData) {
     const H = f.hdr || {};
     const items = uniq(subs.map((s) => s.item));
     if (H.item) o.push(txt(H.item[0], H.item[1], t.item || (items.length > 1 ? items[0] + ' +' + (items.length - 1) : items.join(''))));
-    if (H.mc && !t.mc) o.push(txt(H.mc[0], H.mc[1], mc || uniq(subs.map((s) => s.mc)).join(', ')));
+    // The next label on the same line ("M/C NO. :" or "MONTH :") starts about 60 units before its value.
+    const nextOnLine = [H.mcno, H.month].filter((p): p is [number, number] => !!p && !!H.mc && Math.abs(p[1] - H.mc[1]) < 15 && p[0] > H.mc[0])
+      .map((p) => p[0]).sort((x, y) => x - y)[0];
+    const mcMax = nextOnLine ? nextOnLine - 62 : undefined;
+    const mcText = mc || uniq(subs.map((s) => s.mc)).join(', ');
+    if (H.mc && !t.mc) o.push(txt(H.mc[0], H.mc[1], mcText, mcMax));
+    // Forms with a pre-printed prefix ("M/C NAME : F"): write only the rest, as the operator does ("F" + "64").
+    else if (H.mc && t.mc) {
+      const pre = t.mc.toUpperCase();
+      const rest = mcText.split(', ').map((m) => (m.toUpperCase().startsWith(pre) ? m.slice(pre.length).replace(/^[-\s]+/, '') : m)).join(', ');
+      o.push(txt(H.mc[0] + 4, H.mc[1], rest, mcMax));
+    }
     if (H.mcno) o.push(txt(H.mcno[0], H.mcno[1], uniq(subs.map((s) => s.mcNo)).join(', ')));
     if (H.month) o.push(txt(H.month[0], H.month[1], new Date(mk + '-01T00:00:00').toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })));
     o.push(...so(signs, t.signoff, f.so || []));
@@ -128,9 +143,9 @@ export function makePaper(P: PaperData) {
       const last = Math.max(0, ...subs.map((s) => +s.date.slice(8, 10))); let cum = 0;
       for (let d = 1; d <= dim; d++) {
         const l = byDay[d];
-        ['A', 'B', 'C'].forEach((sh) => { if (has(l, sh)) o.push(cell(d, 'prod:' + sh, pv(+prod(l, sh).toFixed(2)))); });
-        const v = prod(l); cum += v; if (has(l)) o.push(cell(d, 'prod:T', pv(<b>{+v.toFixed(2)}</b>)));
-        if (d <= last && cum) o.push(cell(d, 'prod:CUM', pv(+cum.toFixed(1), 'xs')));
+        ['A', 'B', 'C'].forEach((sh) => { if (has(l, sh)) o.push(cell(d, 'prod:' + sh, pv(+prod(l, sh).toFixed(2), 'xs num'))); });
+        const v = prod(l); cum += v; if (has(l)) o.push(cell(d, 'prod:T', pv(+v.toFixed(2), 'xs num')));
+        if (d <= last && cum) o.push(cell(d, 'prod:CUM', pv(+cum.toFixed(1), 'xs num')));
       }
     }
     if (R.sign) for (let d = 1; d <= dim; d++) { const n = ini(byDay[d].map((s) => s.e1Sign).filter(Boolean)[0] || '').slice(0, 4); if (n) o.push(cell(d, 'sign', pv(n))); }
