@@ -1,0 +1,2 @@
+# Shell scripts run on Linux servers: always LF, also in a Windows working copy.
+*.sh text eol=lf

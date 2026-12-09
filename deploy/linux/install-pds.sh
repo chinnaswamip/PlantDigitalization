@@ -183,7 +183,9 @@ location ^~ $PATHBASE/ {
 }
 EOT
 FILES=""
-if nginx -T 2>/dev/null | grep -q "include snippets/$SVC.conf"; then
+# Read the whole config first: "nginx -T | grep -q" fails under pipefail once grep stops early (SIGPIPE).
+NGINX_ALL=$(nginx -T 2>/dev/null || true)
+if grep -q "include snippets/$SVC.conf" <<<"$NGINX_ALL"; then
   echo "   include already present"
 else
   DOM_RE=$(printf '%s' "$DOMAIN" | sed 's/[.]/[.]/g')
